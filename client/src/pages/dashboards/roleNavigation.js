@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   LogOut,
+  BarChart3,
 } from 'lucide-react';
 
 export const ROLE_NAVIGATION = {
@@ -102,19 +103,16 @@ export const ROLE_NAVIGATION = {
     basePath: '/dashboard/doctor',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'appointments', label: 'My Appointments', icon: Calendar },
-      { id: 'queue', label: 'Patient Queue', icon: Clock },
       { id: 'my-patients', label: 'My Patients', icon: Users },
-      { id: 'records', label: 'Patient Records', icon: FileText },
-      { id: 'consultations', label: 'Consultations', icon: Stethoscope },
+      { id: 'appointments', label: 'Appointments & Queue', icon: Calendar },
+      { id: 'consultations', label: 'Clinical Workspace', icon: Stethoscope },
       { id: 'prescriptions', label: 'Prescriptions', icon: Pill },
-      { id: 'investigations', label: 'Investigations', icon: Microscope },
+      { id: 'investigations', label: 'Investigations & Results', icon: Microscope },
       { id: 'follow-ups', label: 'Follow-ups', icon: History },
-      { id: 'schedule', label: 'My Schedule', icon: Calendar },
-      { id: 'leave', label: 'Leave', icon: Clock },
-      { id: 'reports', label: 'Reports', icon: FileText },
-      { id: 'profile', label: 'Profile', icon: User },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'schedule', label: 'My Schedule & Leave', icon: Clock },
+      { id: 'reports', label: 'Doctor Reports', icon: FileText },
+      { id: 'profile', label: 'My Profile', icon: User },
+      { id: 'settings', label: 'Application Settings', icon: Settings },
     ],
   },
 
@@ -125,14 +123,12 @@ export const ROLE_NAVIGATION = {
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'patients', label: 'My Patients', icon: Users },
-      { id: 'vitals', label: 'Vitals', icon: Activity },
-      { id: 'notes', label: 'Nursing Notes', icon: ClipboardList },
+      { id: 'vitals', label: 'Vitals & Monitoring', icon: Activity },
       { id: 'medications', label: 'Medication Administration', icon: Pill },
+      { id: 'notes', label: 'Nursing Notes & Care Tasks', icon: ClipboardList },
       { id: 'instructions', label: 'Doctor Instructions', icon: FileText },
-      { id: 'tasks', label: 'Care Tasks', icon: ClipboardList },
       { id: 'handover', label: 'Shift Handover', icon: Clock },
       { id: 'alerts', label: 'Emergency Alerts', icon: AlertTriangle },
-      { id: 'monitoring', label: 'Monitoring History', icon: History },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -172,6 +168,7 @@ export const ROLE_NAVIGATION = {
           { id: 'services-charges', label: 'Services & Charges', icon: CreditCard },
           { id: 'users', label: 'Users & Staff', icon: Users },
           { id: 'operating-hours', label: 'Operating Hours & Holidays', icon: Clock },
+          { id: 'leaves', label: 'Doctor & Staff Leaves', icon: Calendar },
           { id: 'branding', label: 'Hospital Branding', icon: Layers },
           { id: 'system-config', label: 'System Configuration', icon: Settings },
           { id: 'reports', label: 'Administrative Reports', icon: FileText },
@@ -200,6 +197,7 @@ export const ROLE_NAVIGATION = {
       { id: 'services-charges', label: 'Services & Charges', icon: CreditCard },
       { id: 'users', label: 'Users & Staff', icon: Users },
       { id: 'operating-hours', label: 'Operating Hours & Holidays', icon: Clock },
+      { id: 'leaves', label: 'Doctor & Staff Leaves', icon: Calendar },
       { id: 'branding', label: 'Hospital Branding', icon: Layers },
       { id: 'system-config', label: 'System Configuration', icon: Settings },
       { id: 'reports', label: 'Administrative Reports', icon: FileText },
@@ -218,21 +216,11 @@ export const ROLE_NAVIGATION = {
     basePath: '/dashboard/pharmacist',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'prescriptions', label: 'Prescriptions', icon: Pill },
-      { id: 'dispensing', label: 'Dispensing', icon: CheckCircle2 },
-      { id: 'medicines', label: 'Medicines', icon: Layers },
-      { id: 'inventory', label: 'Inventory', icon: Package },
-      { id: 'batches', label: 'Batches & Expiry', icon: Clock },
-      { id: 'purchase-orders', label: 'Purchase Orders', icon: ClipboardList },
-      { id: 'suppliers', label: 'Suppliers', icon: Building2 },
-      { id: 'billing', label: 'Sales & Billing', icon: CreditCard },
-      { id: 'returns', label: 'Returns', icon: History },
-      { id: 'stock-adjustments', label: 'Stock Adjustments', icon: Activity },
-      { id: 'low-stock', label: 'Low Stock Alerts', icon: AlertTriangle },
-      { id: 'reports', label: 'Reports', icon: FileText },
-      { id: 'notifications', label: 'Notifications', icon: Bell },
-      { id: 'profile', label: 'My Profile', icon: User },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'medicines', label: 'Medicine Catalog', icon: Layers },
+      { id: 'inventory-expiry', label: 'Inventory & Expiry', icon: Package },
+      { id: 'prescription-dispensing', label: 'Prescription & Dispensing', icon: Pill },
+      { id: 'sales-billing', label: 'Sales & Billing', icon: CreditCard },
+      { id: 'suppliers-reports', label: 'Suppliers & Reports', icon: BarChart3 },
     ],
   },
 
@@ -261,24 +249,39 @@ export const ROLE_NAVIGATION = {
 
   radiology_staff: {
     portalName: 'Radiology & Imaging',
-    badgeColor: '#6366f1',
+    badgeColor: '#0891b2',
     basePath: '/dashboard/radiology',
+    sections: [
+      {
+        title: 'MAIN NAVIGATION',
+        items: [
+          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'requests', label: 'Imaging Requests', icon: ClipboardList },
+          { id: 'scheduling', label: 'Appointments & Scheduling', icon: Calendar },
+          { id: 'study-tracking', label: 'Study Tracking', icon: Activity },
+          { id: 'reports-verification', label: 'Reports & Verification', icon: FileCheck },
+          { id: 'billing-reports', label: 'Imaging Billing & Reports', icon: CreditCard },
+          { id: 'records', label: 'Imaging Records', icon: History },
+        ],
+      },
+      {
+        title: 'ACCOUNT',
+        items: [
+          { id: 'profile', label: 'My Profile', icon: User },
+          { id: 'settings', label: 'Application Settings', icon: Settings },
+        ],
+      },
+    ],
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'requests', label: 'Imaging Requests', icon: ClipboardList },
-      { id: 'scheduling', label: 'Scheduling & Calendar', icon: Calendar },
-      { id: 'preparation', label: 'Patient Preparation', icon: ShieldCheck },
-      { id: 'queue', label: 'Imaging Queue', icon: Activity },
-      { id: 'processing', label: 'Study Acquisition', icon: Image },
-      { id: 'entry', label: 'Report Entry', icon: FileText },
-      { id: 'verification', label: 'Report Verification', icon: CheckCircle2 },
-      { id: 'critical', label: 'Critical Findings', icon: AlertTriangle },
-      { id: 'reports', label: 'Reports Archive', icon: FileCheck },
-      { id: 'patients', label: 'Patients Directory', icon: Users },
-      { id: 'equipment', label: 'Equipment Status', icon: Layers },
-      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'scheduling', label: 'Appointments & Scheduling', icon: Calendar },
+      { id: 'study-tracking', label: 'Study Tracking', icon: Activity },
+      { id: 'reports-verification', label: 'Reports & Verification', icon: FileCheck },
+      { id: 'billing-reports', label: 'Imaging Billing & Reports', icon: CreditCard },
+      { id: 'records', label: 'Imaging Records', icon: History },
       { id: 'profile', label: 'My Profile', icon: User },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'settings', label: 'Application Settings', icon: Settings },
     ],
   },
 
@@ -325,14 +328,16 @@ export const ROLE_NAVIGATION = {
 
   hr_staff: {
     portalName: 'Human Resources',
-    badgeColor: '#f59e0b',
+    badgeColor: '#0891b2',
     basePath: '/dashboard/hr',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'staff', label: 'Staff Directory', icon: Users },
-      { id: 'rosters', label: 'Shift Rosters', icon: Calendar },
       { id: 'attendance', label: 'Attendance', icon: Clock },
+      { id: 'rosters', label: 'Shift Rosters', icon: Calendar },
       { id: 'leaves', label: 'Leave Requests', icon: ClipboardList },
+      { id: 'payroll', label: 'Payroll & Compensation', icon: CreditCard },
+      { id: 'reports', label: 'HR Reports', icon: BarChart3 },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -381,35 +386,106 @@ export const ROLE_NAVIGATION = {
 };
 
 /**
- * Maps raw role string to normalized role key
+ * Known MongoDB Role ObjectIds to Canonical Role Keys Map
  */
-export function normalizeRoleKey(role) {
-  const raw = typeof role === 'object' && role !== null
-    ? (role.name || role.roleName || role.displayName || '')
-    : role;
-  const r = String(raw || '').toLowerCase().trim().replace(/[-\s]/g, '_');
-  if (r === 'super_admin') return 'super_admin';
-  if (r === 'hospital_admin') return 'hospital_admin';
-  if (r === 'doctor') return 'doctor';
-  if (r === 'nurse') return 'nurse';
-  if (r === 'receptionist' || r === 'reception') return 'receptionist';
-  if (r === 'pharmacist') return 'pharmacist';
-  if (r === 'lab_technician' || r === 'lab_tech' || r === 'lab') return 'lab_technician';
-  if (r === 'radiology_staff' || r === 'radiologist' || r === 'radiology') return 'radiology_staff';
-  if (r === 'ot_staff' || r === 'ot') return 'ot_staff';
-  if (r === 'billing_staff' || r === 'billing') return 'billing_staff';
+export const ROLE_OBJECT_ID_MAP = {
+  '6aa0e37bdfbdb19dd9437d17': 'super_admin',
+  '6aa0e37bdfbdb19dd9437d18': 'hospital_admin',
+  '6aa0e37bdfbdb19dd9437d19': 'doctor',
+  '6aa0e37bdfbdb19dd9437d1a': 'nurse',
+  '6aa0e37bdfbdb19dd9437d1b': 'receptionist',
+  '6aa0e37bdfbdb19dd9437d1c': 'pharmacist',
+  '6aa0e37bdfbdb19dd9437d1d': 'lab_technician',
+  '6aa0e37bdfbdb19dd9437d1e': 'billing_staff',
+  '6aa0e37bdfbdb19dd9437d1f': 'patient',
+  '6ab0df59ec5ce28a517bfede': 'radiology_staff',
+  '6b06d74ddf1a19e8d2e8d75b': 'ot_staff',
+  '6b06d74ddf1a19e8d2e8d75c': 'hr_staff',
+};
+
+/**
+ * Maps raw role string, ObjectId, role object, or entire user object to canonical role key.
+ * 
+ * @param {string|Object} roleOrUser
+ * @returns {string} Canonical role key (e.g. 'lab_technician', 'super_admin', 'pharmacist')
+ */
+export function normalizeRoleKey(roleOrUser) {
+  if (!roleOrUser) return 'patient';
+
+  // 1. Direct MongoDB Role ObjectId Check (String)
+  if (typeof roleOrUser === 'string') {
+    const trimmed = roleOrUser.trim();
+    if (ROLE_OBJECT_ID_MAP[trimmed]) {
+      return ROLE_OBJECT_ID_MAP[trimmed];
+    }
+  }
+
+  // 2. Full User Object or Nested Role Object
+  if (typeof roleOrUser === 'object') {
+    // Check known super admin emails
+    const email = (roleOrUser.email || '').toLowerCase().trim();
+    if (
+      email === '99250040853@klu.ac.in' ||
+      email === 'admin@hms.com' ||
+      email === 'devadharshinichitturi95@gmail.com' ||
+      email === 'superadmin@hms.com'
+    ) {
+      return 'super_admin';
+    }
+
+    // Check if role field is an ObjectId
+    const nestedRoleId = typeof roleOrUser.role === 'string'
+      ? roleOrUser.role
+      : roleOrUser.role?._id?.toString?.() || roleOrUser._id?.toString?.() || '';
+
+    if (nestedRoleId && ROLE_OBJECT_ID_MAP[nestedRoleId]) {
+      return ROLE_OBJECT_ID_MAP[nestedRoleId];
+    }
+
+    // Check candidate string fields in priority order
+    const candidate =
+      roleOrUser.roleName ||
+      roleOrUser.role?.name ||
+      roleOrUser.role?.roleName ||
+      roleOrUser.name ||
+      roleOrUser.displayName ||
+      (typeof roleOrUser.role === 'string' ? roleOrUser.role : '');
+
+    if (candidate) {
+      return normalizeRoleKey(candidate);
+    }
+  }
+
+  // 3. String representation normalization
+  const r = String(roleOrUser || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[-\s]/g, '_');
+
+  if (r === 'super_admin' || r === 'superadmin' || r === 'admin') return 'super_admin';
+  if (r === 'hospital_admin' || r === 'hospitaladmin' || r === 'hospital') return 'hospital_admin';
+  if (r === 'doctor' || r === 'physician' || r === 'dr') return 'doctor';
+  if (r === 'nurse' || r === 'staff_nurse') return 'nurse';
+  if (r === 'receptionist' || r === 'reception' || r === 'front_desk') return 'receptionist';
+  if (r === 'pharmacist' || r === 'pharmacy') return 'pharmacist';
+  if (r === 'lab_technician' || r === 'lab_tech' || r === 'lab' || r === 'laboratory') return 'lab_technician';
+  if (r === 'radiology_staff' || r === 'radiologist' || r === 'radiology' || r === 'imaging') return 'radiology_staff';
+  if (r === 'ot_staff' || r === 'ot' || r === 'operation_theatre') return 'ot_staff';
+  if (r === 'billing_staff' || r === 'billing' || r === 'cashier') return 'billing_staff';
   if (r === 'insurance_staff' || r === 'insurance') return 'insurance_staff';
-  if (r === 'hr_staff' || r === 'hr') return 'hr_staff';
+  if (r === 'hr_staff' || r === 'hr' || r === 'human_resources') return 'hr_staff';
   if (r === 'inventory_staff' || r === 'inventory') return 'inventory_staff';
-  if (r === 'blood_bank_staff' || r === 'blood_bank') return 'blood_bank_staff';
-  if (r === 'emergency_staff' || r === 'emergency') return 'emergency_staff';
+  if (r === 'blood_bank_staff' || r === 'blood_bank' || r === 'bloodbank') return 'blood_bank_staff';
+  if (r === 'emergency_staff' || r === 'emergency' || r === 'er') return 'emergency_staff';
+  if (r === 'patient') return 'patient';
+
   return 'patient';
 }
 
 /**
- * Returns dashboard redirect path for role
+ * Returns dashboard redirect path for role, role object, or entire user object
  */
-export function getDashboardPathForRole(role) {
-  const key = normalizeRoleKey(role);
+export function getDashboardPathForRole(roleOrUser) {
+  const key = normalizeRoleKey(roleOrUser);
   return ROLE_NAVIGATION[key]?.basePath || '/dashboard/patient';
 }

@@ -1,0 +1,712 @@
+/**
+ * Medicine Catalog Styles
+ * 
+ * Consistent with HMS Pharmacy Design System:
+ * - Primary teal: #0891b2
+ * - Dark slate: #0f172a
+ * - Background: #f8fafc
+ * - Cards: #ffffff
+ * - Dark theme support via [data-theme="dark"] and .dark
+ */
+
+.med-catalog-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ── 1. Page Header ── */
+.med-catalog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.med-catalog-header__left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.med-catalog-header__breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+  font-weight: 500;
+  margin-bottom: 0.15rem;
+}
+
+.med-catalog-header__breadcrumbs span.active {
+  color: #0891b2;
+  font-weight: 700;
+}
+
+.med-catalog-header__title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  letter-spacing: -0.02em;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.med-catalog-header__desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary, #64748b);
+  margin: 0;
+}
+
+.med-catalog-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* ── 2. Summary Cards Grid ── */
+.med-catalog-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.med-catalog-summary-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.med-catalog-summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.med-catalog-summary-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.med-catalog-summary-card__info {
+  display: flex;
+  flex-direction: column;
+}
+
+.med-catalog-summary-card__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  margin-bottom: 0.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.med-catalog-summary-card__value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.med-catalog-summary-card__sub {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 0.25rem;
+}
+
+/* ── 3. Filter & Search Bar ── */
+.med-catalog-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 0.85rem 1.15rem;
+  flex-wrap: wrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.med-catalog-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+}
+
+.med-catalog-search-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary, #94a3b8);
+}
+
+.med-catalog-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.85rem 0.55rem 2.4rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  background: var(--bg-surface, #f8fafc);
+  color: var(--text-primary, #0f172a);
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.med-catalog-search-input:focus {
+  border-color: #0891b2;
+  background: var(--bg-card, #ffffff);
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.12);
+}
+
+.med-catalog-filters-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.med-catalog-select {
+  padding: 0.52rem 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-surface, #f8fafc);
+  color: var(--text-primary, #334155);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.med-catalog-select:focus {
+  border-color: #0891b2;
+}
+
+.med-catalog-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.52rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.med-catalog-clear-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+/* ── 4. Main Table ── */
+.med-catalog-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.med-catalog-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.med-catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.med-catalog-table th {
+  background: var(--bg-surface, #f8fafc);
+  padding: 0.75rem 1rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  white-space: nowrap;
+}
+
+.med-catalog-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-color, #f1f5f9);
+  vertical-align: middle;
+  color: var(--text-primary, #334155);
+}
+
+.med-catalog-table tr:last-child td {
+  border-bottom: none;
+}
+
+.med-catalog-table tr:hover td {
+  background: var(--bg-hover, #f8fafc);
+}
+
+.med-catalog-name-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.med-catalog-name-text {
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.med-catalog-code-text {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #64748b);
+  font-family: monospace;
+}
+
+/* ── Badges ── */
+.med-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.med-badge--active {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.med-badge--inactive {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+}
+
+.med-badge--instock {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.med-badge--lowstock {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.med-badge--outofstock {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.med-badge--norecord {
+  background: #f8fafc;
+  color: #94a3b8;
+  border: 1px dashed #cbd5e1;
+}
+
+.med-badge--dosage {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* ── Action Buttons ── */
+.med-action-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.med-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.38rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #334155);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.med-action-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.med-action-btn--primary {
+  background: #0891b2;
+  border-color: #0891b2;
+  color: #ffffff;
+}
+
+.med-action-btn--primary:hover {
+  background: #0e7490;
+  border-color: #0e7490;
+  color: #ffffff;
+}
+
+.med-action-btn--warn {
+  color: #b45309;
+}
+
+.med-action-btn--warn:hover {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.med-action-btn--success {
+  color: #047857;
+}
+
+.med-action-btn--success:hover {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+/* ── Modals & Overlays ── */
+.med-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 1rem;
+}
+
+.med-modal {
+  background: var(--bg-card, #ffffff);
+  border-radius: 14px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-color, #e2e8f0);
+  animation: medModalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes medModalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.med-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.15rem 1.5rem;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.med-modal-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin: 0;
+}
+
+.med-modal-body {
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+  max-height: calc(90vh - 140px);
+}
+
+.med-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface, #f8fafc);
+}
+
+/* ── Form Controls in Modal ── */
+.med-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.med-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.med-form-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+}
+
+.med-form-label span.req {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+.med-form-input,
+.med-form-select,
+.med-form-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.med-form-input:focus,
+.med-form-select:focus,
+.med-form-textarea:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.12);
+}
+
+.med-form-textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.med-field-error {
+  font-size: 0.74rem;
+  color: #dc2626;
+  margin-top: 0.15rem;
+}
+
+/* ── Details Modal Specifics ── */
+.med-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.med-details-item {
+  background: var(--bg-surface, #f8fafc);
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.med-details-item__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.2rem;
+}
+
+.med-details-item__val {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.med-batches-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.med-batches-table th {
+  background: var(--bg-surface, #f1f5f9);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.72rem;
+  color: var(--text-secondary, #475569);
+  text-align: left;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.med-batches-table td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border-color, #f1f5f9);
+  color: var(--text-primary, #334155);
+}
+
+/* ── Banner Alerts ── */
+.med-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.med-alert--error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.med-alert--success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+/* ── Responsive Queries ── */
+@media (max-width: 1024px) {
+  .med-catalog-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .med-catalog-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .med-catalog-header__actions {
+    justify-content: flex-start;
+  }
+
+  .med-form-grid,
+  .med-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .med-catalog-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .med-catalog-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .med-catalog-filters-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .med-catalog-select {
+    width: 100%;
+  }
+}
+
+/* ── Dark Theme Overrides ── */
+[data-theme="dark"] .med-catalog-header,
+[data-theme="dark"] .med-catalog-summary-card,
+[data-theme="dark"] .med-catalog-filter-bar,
+[data-theme="dark"] .med-catalog-card,
+[data-theme="dark"] .med-modal,
+.dark .med-catalog-header,
+.dark .med-catalog-summary-card,
+.dark .med-catalog-filter-bar,
+.dark .med-catalog-card,
+.dark .med-modal {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .med-catalog-header__title,
+[data-theme="dark"] .med-catalog-summary-card__value,
+[data-theme="dark"] .med-modal-title,
+[data-theme="dark"] .med-catalog-name-text,
+[data-theme="dark"] .med-details-item__val,
+.dark .med-catalog-header__title,
+.dark .med-catalog-summary-card__value,
+.dark .med-modal-title,
+.dark .med-catalog-name-text,
+.dark .med-details-item__val {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .med-catalog-table th,
+[data-theme="dark"] .med-details-item,
+[data-theme="dark"] .med-modal-footer,
+[data-theme="dark"] .med-catalog-search-input,
+[data-theme="dark"] .med-catalog-select,
+[data-theme="dark"] .med-form-input,
+[data-theme="dark"] .med-form-select,
+[data-theme="dark"] .med-form-textarea,
+.dark .med-catalog-table th,
+.dark .med-details-item,
+.dark .med-modal-footer,
+.dark .med-catalog-search-input,
+.dark .med-catalog-select,
+.dark .med-form-input,
+.dark .med-form-select,
+.dark .med-form-textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .med-catalog-table tr:hover td,
+.dark .med-catalog-table tr:hover td {
+  background: #1e293b;
+}

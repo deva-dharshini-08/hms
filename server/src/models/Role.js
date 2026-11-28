@@ -77,4 +77,191 @@ roleSchema.methods.hasPermission = function (permissionCode) {
   return false;
 };
 
+// Canonical system roles definition matrix
+const CANONICAL_ROLES = [
+  {
+    name: 'SUPER_ADMIN',
+    displayName: 'Super Administrator',
+    description: 'Full system control with un-restricted access across all modules.',
+    permissions: ['*'],
+    isSystemRole: true,
+  },
+  {
+    name: 'HOSPITAL_ADMIN',
+    displayName: 'Hospital Administrator',
+    description: 'Manages hospital operations, staff users, departments, and settings.',
+    permissions: [
+      'patients:read', 'patients:create', 'patients:update',
+      'appointments:read', 'appointments:create', 'appointments:update', 'appointments:cancel',
+      'billing:read', 'billing:create',
+      'pharmacy:read', 'laboratory:read', 'radiology:read',
+      'admin:users', 'admin:roles', 'admin:settings',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'DOCTOR',
+    displayName: 'Medical Doctor',
+    description: 'Attending physician conducting OPD consultations, writing prescriptions, and requesting diagnostics.',
+    permissions: [
+      'patients:read',
+      'appointments:read',
+      'consultations:write',
+      'prescriptions:read',
+      'prescriptions:write',
+      'laboratory:read',
+      'vitals:write',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'NURSE',
+    displayName: 'Staff Nurse',
+    description: 'Provides direct patient care, updates vitals, and administers medications.',
+    permissions: [
+      'patients:read',
+      'appointments:read',
+      'prescriptions:read',
+      'vitals:write',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'RECEPTIONIST',
+    displayName: 'Front Desk Receptionist',
+    description: 'Registers patients, schedules appointments, and manages queues.',
+    permissions: [
+      'patients:read',
+      'patients:create',
+      'patients:update',
+      'appointments:read',
+      'appointments:create',
+      'appointments:update',
+      'appointments:cancel',
+      'billing:read',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'PHARMACIST',
+    displayName: 'Pharmacist',
+    description: 'Manages drug inventory and dispenses prescribed medications.',
+    permissions: [
+      'patients:read',
+      'prescriptions:read',
+      'pharmacy:read',
+      'pharmacy:dispense',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'LAB_TECH',
+    displayName: 'Laboratory Technician',
+    description: 'Processes lab specimens and enters test results.',
+    permissions: [
+      'patients:read',
+      'laboratory:read',
+      'laboratory:write',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'RADIOLOGY_STAFF',
+    displayName: 'Radiology / Imaging Staff',
+    description: 'Performs medical imaging, diagnostic scans, and prepares radiology reports.',
+    permissions: [
+      'patients:read',
+      'radiology:read',
+      'radiology:write',
+      'pacs:access',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'BILLING_STAFF',
+    displayName: 'Billing & Cashier Staff',
+    description: 'Generates hospital invoices, collects payments, and processes refunds.',
+    permissions: [
+      'patients:read',
+      'billing:read',
+      'billing:create',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'OT_STAFF',
+    displayName: 'Operation Theatre Staff',
+    description: 'Assists in operation theatre preparation, surgical equipment sterilization, team coordination, and operative tracking.',
+    permissions: [
+      'ot:read',
+      'ot:write',
+      'surgeries:read',
+      'surgeries:write',
+      'theatres:read',
+      'theatres:write',
+      'patients:read',
+      'appointments:read',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'HR_STAFF',
+    displayName: 'HR Staff',
+    description: 'Hospital workforce management, staff directory administration, attendance, leave, and payroll processing.',
+    permissions: [
+      'hr:read',
+      'hr:write',
+      'staff:manage',
+      'shifts:manage',
+      'attendance:manage',
+      'leave:manage',
+      'payroll:manage',
+      'users:read',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'PATIENT',
+    displayName: 'Patient Portal Account',
+    description: 'Patient portal user accessing own health records and appointments.',
+    permissions: [
+      'patients:read',
+      'appointments:read',
+      'appointments:create',
+    ],
+    isSystemRole: true,
+  },
+];
+
+roleSchema.statics.CANONICAL_ROLES = CANONICAL_ROLES;
+
+/**
+ * Ensures all canonical system roles exist in the database.
+ * Auto-creates any missing role definitions idempotently.
+ */
+roleSchema.statics.ensureCanonicalRoles = async function () {
+  const results = [];
+  for (const r of CANONICAL_ROLES) {
+    let existing = await this.findOne({ name: r.name });
+    if (!existing) {
+      existing = await this.create({
+        name: r.name,
+        displayName: r.displayName,
+        description: r.description,
+        permissions: r.permissions,
+        isSystemRole: true,
+        isActive: true,
+      });
+    } else if (r.name === 'HR_STAFF' || r.name === 'OT_STAFF') {
+      const missingPerms = r.permissions.filter((p) => !existing.permissions.includes(p));
+      if (missingPerms.length > 0) {
+        existing.permissions = Array.from(new Set([...existing.permissions, ...r.permissions]));
+        await existing.save();
+      }
+    }
+    results.push(existing);
+  }
+  return results;
+};
+
 module.exports = mongoose.model('Role', roleSchema);

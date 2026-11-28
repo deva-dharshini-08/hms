@@ -1,0 +1,485 @@
+/**
+ * Pharmacy Overview & Dashboard Tab Styles
+ *
+ * Designed to seamlessly extend the HMS design system:
+ * - Primary teal: #0891b2
+ * - Dark slate: #0f172a
+ * - Background: #f8fafc
+ * - Cards: #ffffff with subtle borders
+ * - Dark theme support via [data-theme="dark"] and .dark
+ */
+
+.pharm-overview-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+/* ── Standard Dashboard Header ── */
+.pharm-dash-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.pharm-dash-header__left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pharm-dash-header__breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+  font-weight: 500;
+  margin-bottom: 0.2rem;
+}
+
+.pharm-dash-header__breadcrumbs span:last-child {
+  color: #0891b2;
+  font-weight: 700;
+}
+
+.pharm-dash-header__title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  letter-spacing: -0.02em;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.pharm-dash-header__desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary, #64748b);
+  margin: 0;
+}
+
+.pharm-dash-header__right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.pharm-dash-header__date-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  background: var(--bg-surface, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+  white-space: nowrap;
+}
+
+/* ── Quick Actions Bar ── */
+.pharm-quick-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.pharm-quick-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #334155);
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  white-space: nowrap;
+}
+
+.pharm-quick-action-btn:hover {
+  background: #f0f9ff;
+  border-color: #0891b2;
+  color: #0891b2;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(8, 145, 178, 0.12);
+}
+
+/* ── 6 KPI Cards Grid ── */
+.pharm-kpi-grid-six {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.pharm-kpi-card-v2 {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.15rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.pharm-kpi-card-v2:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  border-color: #7dd3fc;
+}
+
+.pharm-kpi-card-v2__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.pharm-kpi-card-v2__icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pharm-kpi-card-v2__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  margin-bottom: 0.25rem;
+}
+
+.pharm-kpi-card-v2__value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.pharm-kpi-card-v2__subtext {
+  font-size: 0.74rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* ── Inventory Health Summary Strip ── */
+.pharm-inventory-health-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.pharm-inventory-health-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pharm-inventory-health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.85rem;
+}
+
+.pharm-health-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--bg-surface, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.pharm-health-stat__label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.3rem;
+}
+
+.pharm-health-stat__value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pharm-health-stat__sub {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 0.3rem;
+}
+
+/* ── Dual Split Grid: Alerts & Overview ── */
+.pharm-dash-grid-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1.25rem;
+}
+
+/* ── Alert Items ── */
+.pharm-alert-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-card, #ffffff);
+  transition: all 0.15s ease;
+}
+
+.pharm-alert-item:hover {
+  background: var(--bg-surface, #f8fafc);
+  border-color: #cbd5e1;
+}
+
+.pharm-alert-item--critical {
+  border-left: 4px solid #ef4444;
+}
+
+.pharm-alert-item--warning {
+  border-left: 4px solid #f59e0b;
+}
+
+.pharm-alert-item__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.pharm-alert-item__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pharm-alert-item__meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary, #64748b);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* ── Financial Summary Strip ── */
+.pharm-financial-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+
+.pharm-financial-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem 1rem;
+  background: var(--bg-surface, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+}
+
+.pharm-financial-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+
+.pharm-financial-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+}
+
+.pharm-financial-sub {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 0.25rem;
+}
+
+/* ── Recent Activity Stream ── */
+.pharm-activity-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.pharm-activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border-color, #f1f5f9);
+}
+
+.pharm-activity-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.pharm-activity-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pharm-activity-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.pharm-activity-title {
+  font-size: 0.825rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.pharm-activity-desc {
+  font-size: 0.775rem;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.35;
+}
+
+.pharm-activity-time {
+  font-size: 0.7rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 0.2rem;
+}
+
+/* ── Skeleton Loading Animation ── */
+.pharm-skeleton-text {
+  display: inline-block;
+  height: 1.6rem;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: pharm-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pharm-skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ── Dark Mode Overrides ── */
+[data-theme="dark"] .pharm-dash-header,
+.dark .pharm-dash-header,
+[data-theme="dark"] .pharm-kpi-card-v2,
+.dark .pharm-kpi-card-v2,
+[data-theme="dark"] .pharm-inventory-health-card,
+.dark .pharm-inventory-health-card,
+[data-theme="dark"] .pharm-quick-action-btn,
+.dark .pharm-quick-action-btn,
+[data-theme="dark"] .pharm-alert-item,
+.dark .pharm-alert-item {
+  background: var(--bg-card, #1e293b);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .pharm-dash-header__date-badge,
+.dark .pharm-dash-header__date-badge,
+[data-theme="dark"] .pharm-health-stat,
+.dark .pharm-health-stat,
+[data-theme="dark"] .pharm-financial-item,
+.dark .pharm-financial-item {
+  background: var(--bg-surface, #0f172a);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .pharm-skeleton-text,
+.dark .pharm-skeleton-text {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* ── Responsive Layouts: 390px, 768px, 1024px, 1440px ── */
+@media (max-width: 992px) {
+  .pharm-dash-grid-two {
+    grid-template-columns: 1fr;
+  }
+  .pharm-inventory-health-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .pharm-dash-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pharm-dash-header__right {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .pharm-kpi-grid-six {
+    grid-template-columns: 1fr;
+  }
+  .pharm-inventory-health-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pharm-financial-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .pharm-inventory-health-grid {
+    grid-template-columns: 1fr;
+  }
+}

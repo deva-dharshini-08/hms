@@ -43,6 +43,8 @@ router.get('/me', protect, authController.getMe);
 router.put('/change-password', protect, authController.changePassword);
 router.get('/preferences', protect, authController.getPreferences);
 router.put('/preferences', protect, authController.updatePreferences);
+router.get('/security', protect, authController.getSecurityInfo);
+router.post('/revoke-other-sessions', protect, authController.revokeOtherSessions);
 
 // Privileged routes (Super Admin & Hospital Admin only)
 router.get('/pending-staff', protect, restrictTo('super_admin', 'hospital_admin'), authController.getPendingStaff);

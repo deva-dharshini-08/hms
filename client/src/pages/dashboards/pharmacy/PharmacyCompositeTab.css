@@ -1,0 +1,163 @@
+/**
+ * Pharmacy Composite Tab & Sub-Navigation Styles
+ * 
+ * Provides unified, accessible sub-tab navigation for consolidated pharmacy pages:
+ * - Inventory & Expiry (Stock, Batches, Low-Stock, Adjustments)
+ * - Prescription & Dispensing (Queue, Dispensing Workstation)
+ * - Sales & Billing (Invoices, Returns & Refunds)
+ * - Suppliers & Reports (Suppliers, Purchase Orders, Reports)
+ */
+
+.pharm-composite-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: none;
+}
+
+.pharm-composite-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 0.65rem 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pharm-composite-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pharm-composite-badge-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 145, 178, 0.1);
+  color: #0891b2;
+  flex-shrink: 0;
+}
+
+.pharm-composite-title-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.pharm-composite-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.pharm-composite-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-secondary, #64748b);
+  margin: 0;
+}
+
+.pharm-composite-switcher {
+  display: inline-flex;
+  background: var(--bg-surface, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  padding: 0.25rem;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.pharm-composite-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.825rem;
+  font-weight: 500;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.pharm-composite-switch-btn:hover {
+  color: var(--text-primary, #0f172a);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.pharm-composite-switch-btn--active {
+  background: var(--bg-card, #ffffff);
+  color: #0891b2;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Dark Mode Overrides */
+[data-theme="dark"] .pharm-composite-nav-bar,
+.dark .pharm-composite-nav-bar {
+  background: var(--bg-card, #1e293b);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .pharm-composite-title,
+.dark .pharm-composite-title {
+  color: var(--text-primary, #f8fafc);
+}
+
+[data-theme="dark"] .pharm-composite-subtitle,
+.dark .pharm-composite-subtitle {
+  color: var(--text-secondary, #94a3b8);
+}
+
+[data-theme="dark"] .pharm-composite-switcher,
+.dark .pharm-composite-switcher {
+  background: var(--bg-surface, #0f172a);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .pharm-composite-switch-btn,
+.dark .pharm-composite-switch-btn {
+  color: var(--text-secondary, #94a3b8);
+}
+
+[data-theme="dark"] .pharm-composite-switch-btn:hover,
+.dark .pharm-composite-switch-btn:hover {
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .pharm-composite-switch-btn--active,
+.dark .pharm-composite-switch-btn--active {
+  background: var(--bg-card, #1e293b);
+  color: #38bdf8;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+@media (max-width: 768px) {
+  .pharm-composite-nav-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pharm-composite-switcher {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .pharm-composite-switch-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}

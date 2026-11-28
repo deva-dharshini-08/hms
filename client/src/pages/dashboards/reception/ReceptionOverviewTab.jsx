@@ -211,17 +211,7 @@ export default function ReceptionOverviewTab({
           </span>
 
           <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-            <button
-              onClick={loadDashboardData}
-              disabled={loading}
-              className="rec-btn rec-btn--secondary rec-btn--sm"
-              title="Refresh dashboard metrics"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-            >
-              <RefreshCw size={13} className={loading ? 'rec-spin' : ''} />
-              <span>{loading ? 'Syncing...' : 'Sync Hub'}</span>
-            </button>
-          </div>
+            </div>
         </div>
       </div>
 

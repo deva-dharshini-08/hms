@@ -23,7 +23,6 @@ import {
   XCircle,
   AlertTriangle,
   ShieldCheck,
-  Download,
   Calendar,
   Eye,
   X,
@@ -66,16 +65,13 @@ export default function AuditLogsView() {
 
   // ─── UI & Interaction State ────────────────────────────────────────────────
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [selectedLog, setSelectedLog] = useState(null);
-  const [exporting, setExporting] = useState(false);
-
+  
   // ─── Fetch Audit Logs from Backend ─────────────────────────────────────────
   const fetchAuditLogs = useCallback(
-    async (isManualRefresh = false) => {
-      if (isManualRefresh) setRefreshing(true);
-      else setLoading(true);
+    async () => {
+      setLoading(true);
       setErrorMsg('');
 
       try {
@@ -116,7 +112,6 @@ export default function AuditLogsView() {
         setErrorMsg(err.message || 'Failed to load audit logs. Please try again.');
       } finally {
         setLoading(false);
-        setRefreshing(false);
       }
     },
     [
@@ -181,68 +176,6 @@ export default function AuditLogsView() {
     startDate,
     endDate,
   ]);
-
-  // ─── CSV Export Functionality ──────────────────────────────────────────────
-  const handleExportCSV = async () => {
-    setExporting(true);
-    try {
-      const params = {
-        export: 'csv',
-        search: search.trim() || undefined,
-        dateRange,
-        module: moduleFilter !== 'all' ? moduleFilter : undefined,
-        action: actionFilter !== 'all' ? actionFilter : undefined,
-        role: roleFilter !== 'all' ? roleFilter : undefined,
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-        hospital: hospitalFilter !== 'all' ? hospitalFilter : undefined,
-        startDate: dateRange === 'custom' && startDate ? startDate : undefined,
-        endDate: dateRange === 'custom' && endDate ? endDate : undefined,
-      };
-
-      const res = await superadminService.getAuditLogs(params);
-      const data = res?.data || res;
-      const exportLogs = data?.logs || logs;
-
-      if (!exportLogs.length) {
-        alert('No audit logs available to export.');
-        return;
-      }
-
-      const headers = ['Event ID', 'Timestamp', 'Actor', 'Role', 'Action', 'Module', 'Hospital', 'Status', 'IP Address', 'Details'];
-      const rows = exportLogs.map((l) => [
-        l.id || l._id || '',
-        l.createdAt ? new Date(l.createdAt).toISOString() : '',
-        l.actorName || l.userEmail || 'System',
-        l.userRole || 'ANONYMOUS',
-        l.action || '',
-        l.module || '',
-        l.hospitalName || '—',
-        l.status || 'SUCCESS',
-        l.ipAddress || '—',
-        JSON.stringify(l.details || {}).replace(/"/g, '""'),
-      ]);
-
-      const csvContent =
-        'data:text/csv;charset=utf-8,' +
-        [headers.join(','), ...rows.map((r) => r.map((cell) => `"${cell}"`).join(','))].join('\n');
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
-      link.setAttribute(
-        'download',
-        `hms_audit_vault_${new Date().toISOString().slice(0, 10)}.csv`
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (err) {
-      console.error('Export error:', err);
-      alert('Failed to export audit logs. Please try again.');
-    } finally {
-      setExporting(false);
-    }
-  };
 
   // ─── Status Badge Styler ───────────────────────────────────────────────────
   const renderStatusBadge = (status) => {
@@ -309,27 +242,7 @@ export default function AuditLogsView() {
           subtitle="Immutable, tamper-evident logs of administrative decisions, authentication attempts, and network mutations."
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => fetchAuditLogs(true)}
-            disabled={refreshing || loading}
-            className="btn btn--outline btn--sm"
-            style={{ height: '36px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <RefreshCw size={14} className={refreshing ? 'spin-animation' : ''} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={exporting || loading || logs.length === 0}
-            className="btn btn--primary btn--sm"
-            style={{ height: '36px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Download size={14} />
-            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
-        </div>
+                            </div>
       </div>
 
       {/* ─── Summary KPI Cards ───────────────────────────────────────────── */}

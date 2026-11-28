@@ -159,16 +159,7 @@ export default function SampleCollectionTab({ activeRequest, onNavigateTab }) {
           </p>
         </div>
         <div className="lab-header-actions">
-          <button
-            type="button"
-            className="lab-btn lab-btn--secondary"
-            onClick={fetchAwaitingSamples}
-            disabled={loading}
-          >
-            <RefreshCw size={15} className={loading ? 'lab-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {feedback && (

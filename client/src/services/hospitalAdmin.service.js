@@ -70,4 +70,11 @@ export const hospitalAdminService = {
   getMyProfile: () => api.get('/hospital-admin/profile'),
   updateMyProfile: (data) => api.put('/hospital-admin/profile', data),
   changePassword: (data) => api.put('/auth/change-password', data),
+
+  // 14. Doctor & Staff Leave Approvals
+  getLeaves: (params) => api.get('/hospital-admin/leaves', { params }),
+  getLeaveById: (id) => api.get(`/hospital-admin/leaves/${id}`),
+  approveLeave: (id, data) => api.patch(`/hospital-admin/leaves/${id}/approve`, data),
+  rejectLeave: (id, data) => api.patch(`/hospital-admin/leaves/${id}/reject`, data),
 };
+

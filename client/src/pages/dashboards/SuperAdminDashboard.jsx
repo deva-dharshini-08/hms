@@ -19,7 +19,7 @@ import HospitalManagementView from './HospitalManagementView';
 import AuditLogsView from './AuditLogsView';
 import NotificationsView from './NotificationsView';
 import ExecutiveDashboardView from './ExecutiveDashboardView';
-import SuperAdminSettingsView from './SuperAdminSettingsView';
+import SettingsPage from '../settings/SettingsPage';
 import SuperAdminProfileView from './SuperAdminProfileView';
 import {
   Users,
@@ -1335,7 +1335,7 @@ export default function SuperAdminDashboard() {
       {/* 8. SETTINGS TAB                                                           */}
       {/* ========================================================================= */}
       {activeTab === 'settings' && (
-        <SuperAdminSettingsView onNavigateTab={setActiveTab} />
+        <SettingsPage />
       )}
 
       {/* ========================================================================= */}

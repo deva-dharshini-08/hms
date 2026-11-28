@@ -32,6 +32,7 @@ import HospitalDepartmentsTab from './hospitalAdmin/HospitalDepartmentsTab';
 import HospitalServicesChargesTab from './hospitalAdmin/HospitalServicesChargesTab';
 import HospitalStaffManagementTab from './hospitalAdmin/HospitalStaffManagementTab';
 import HospitalOperatingHoursHolidaysTab from './hospitalAdmin/HospitalOperatingHoursHolidaysTab';
+import HospitalLeaveApprovalsTab from './hospitalAdmin/HospitalLeaveApprovalsTab';
 import HospitalBrandingTab from './hospitalAdmin/HospitalBrandingTab';
 import HospitalSystemConfigTab from './hospitalAdmin/HospitalSystemConfigTab';
 import HospitalAdministrativeReportsTab from './hospitalAdmin/HospitalAdministrativeReportsTab';
@@ -386,6 +387,13 @@ export default function HospitalAdminDashboard() {
       {/* =================================================================== */}
       {activeTab === 'operating-hours' && (
         <HospitalOperatingHoursHolidaysTab onScheduleChange={loadActiveTabData} />
+      )}
+
+      {/* =================================================================== */}
+      {/* 7. DOCTOR & STAFF LEAVE APPROVALS TAB */}
+      {/* =================================================================== */}
+      {activeTab === 'leaves' && (
+        <HospitalLeaveApprovalsTab />
       )}
 
       {/* =================================================================== */}

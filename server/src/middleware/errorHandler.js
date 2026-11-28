@@ -42,6 +42,14 @@ const errorHandler = (err, req, res, next) => {
     else if (err.name === 'TokenExpiredError') {
       error = ApiError.unauthorized('Token expired');
     }
+    // Handle Mongoose / MongoDB connection and timeout errors
+    else if (
+      err.name === 'MongooseServerSelectionError' ||
+      err.name === 'MongoNetworkError' ||
+      (err.message && err.message.includes('buffering timed out'))
+    ) {
+      error = new ApiError(503, 'Database service is temporarily unavailable. Please try again in a few moments.');
+    }
     // Generic server error
     else {
       error = ApiError.internal(env.isDev ? err.message : 'Internal server error');

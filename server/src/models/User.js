@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+require('./Role');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
@@ -17,11 +18,17 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [50, 'First name cannot exceed 50 characters'],
     },
+    middleName: {
+      type: String,
+      trim: true,
+      maxlength: [50, 'Middle name cannot exceed 50 characters'],
+      default: '',
+    },
     lastName: {
       type: String,
-      required: [true, 'Last name is required'],
       trim: true,
       maxlength: [50, 'Last name cannot exceed 50 characters'],
+      default: '',
     },
     email: {
       type: String,
@@ -45,6 +52,11 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    alternatePhone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     dateOfBirth: {
       type: Date,
       default: null,
@@ -53,6 +65,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['male', 'female', 'other', 'prefer_not_to_say'],
       default: 'prefer_not_to_say',
+    },
+    maritalStatus: {
+      type: String,
+      enum: ['single', 'married', 'divorced', 'widowed', 'other'],
+      default: 'single',
     },
     role: {
       type: mongoose.Schema.Types.ObjectId,
@@ -72,13 +89,23 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      index: true,
     },
     address: {
       street: { type: String, default: '' },
+      line2: { type: String, default: '' },
       city: { type: String, default: '' },
       state: { type: String, default: '' },
       postalCode: { type: String, default: '' },
-      country: { type: String, default: '' },
+      country: { type: String, default: 'USA' },
+    },
+    permanentAddress: {
+      street: { type: String, default: '' },
+      line2: { type: String, default: '' },
+      city: { type: String, default: '' },
+      state: { type: String, default: '' },
+      postalCode: { type: String, default: '' },
+      country: { type: String, default: 'USA' },
     },
     bloodGroup: {
       type: String,
@@ -88,13 +115,82 @@ const userSchema = new mongoose.Schema(
     emergencyContact: {
       name: { type: String, default: '' },
       relation: { type: String, default: '' },
+      relationship: { type: String, default: '' },
       phone: { type: String, default: '' },
+      alternatePhone: { type: String, default: '' },
+      address: { type: String, default: '' },
+    },
+    identification: {
+      type: { type: String, default: 'National ID', trim: true },
+      number: { type: String, default: '', trim: true },
+    },
+    insurance: {
+      provider: { type: String, default: '', trim: true },
+      policyNumber: { type: String, default: '', trim: true },
+      memberId: { type: String, default: '', trim: true },
+      policyHolderName: { type: String, default: '', trim: true },
+      relationship: { type: String, default: '', trim: true },
+      coverageDetails: { type: String, default: '', trim: true },
+      validityDate: { type: Date, default: null },
+    },
+    medicalHistory: {
+      chronicConditions: { type: [String], default: [] },
+      currentMedications: { type: String, default: '', trim: true },
+      previousHistory: { type: String, default: '', trim: true },
+      notes: { type: String, default: '', trim: true },
+    },
+    visitInfo: {
+      visitType: { type: String, default: 'New Patient Registration', trim: true },
+      department: { type: String, default: '', trim: true },
+      doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      doctorName: { type: String, default: '', trim: true },
+      notes: { type: String, default: '', trim: true },
+    },
+    consent: {
+      dataAccuracyConfirmed: { type: Boolean, default: false },
+      dataStorageConsent: { type: Boolean, default: false },
+      communicationConsent: { type: Boolean, default: false },
+      consentedAt: { type: Date, default: null },
     },
     allergies: {
       type: [String],
       default: [],
     },
+    // Patient status & lifecycle management
+    patientStatus: {
+      type: String,
+      enum: ['active', 'admitted', 'discharged', 'transferred', 'referred', 'archived'],
+      default: 'active',
+      index: true,
+    },
+    patientStatusHistory: [
+      {
+        status: { type: String, required: true },
+        changedAt: { type: Date, default: Date.now },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        changerName: { type: String, default: '' },
+        reason: { type: String, default: '' },
+      },
+    ],
+    identityVerification: {
+      isVerified: { type: Boolean, default: false },
+      verifiedAt: { type: Date, default: null },
+      verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      verifierName: { type: String, default: '' },
+      method: { type: String, default: 'Physical ID Document Inspection' },
+      notes: { type: String, default: '' },
+    },
     // Staff & Doctor-specific metadata
+    employeeId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    designation: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     specialization: {
       type: String,
       default: '',
@@ -111,6 +207,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    highestQualification: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     yearsOfExperience: {
       type: Number,
       default: 0,
@@ -123,6 +224,57 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    licenseExpiryDate: {
+      type: Date,
+      default: null,
+    },
+    joiningDate: {
+      type: Date,
+      default: Date.now,
+    },
+    employmentType: {
+      type: String,
+      enum: ['full_time', 'part_time', 'contract', 'intern', 'consultant', 'temporary'],
+      default: 'full_time',
+    },
+    probationEndDate: {
+      type: Date,
+      default: null,
+    },
+    noticePeriodDays: {
+      type: Number,
+      default: 30,
+    },
+    reportingManager: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    documents: [
+      {
+        documentName: { type: String, default: 'Document', trim: true },
+        documentType: { type: String, default: 'other', trim: true },
+        category: { type: String, default: 'other', trim: true },
+        fileUrl: { type: String, default: '' },
+        fileKey: { type: String, default: '' },
+        originalName: { type: String, default: '' },
+        fileSize: { type: Number, default: 0 },
+        mimeType: { type: String, default: '' },
+        uploadDate: { type: Date, default: Date.now },
+        expiryDate: { type: Date, default: null },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        uploaderName: { type: String, default: '' },
+        verificationStatus: {
+          type: String,
+          enum: ['pending', 'verified', 'rejected'],
+          default: 'pending',
+        },
+        verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        verifierName: { type: String, default: '' },
+        verifiedAt: { type: Date, default: null },
+        verificationNotes: { type: String, default: '' },
+      },
+    ],
     consultationFee: {
       type: Number,
       default: 50,
@@ -134,6 +286,52 @@ const userSchema = new mongoose.Schema(
     availableTimeSlots: {
       type: [String],
       default: ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'],
+    },
+    workingHours: {
+      start: { type: String, default: '09:00 AM' },
+      end: { type: String, default: '05:00 PM' },
+    },
+    slotDurationMinutes: {
+      type: Number,
+      default: 30,
+    },
+    bufferTimeMinutes: {
+      type: Number,
+      default: 10,
+    },
+    blockedDates: [
+      {
+        date: { type: String, required: true },
+        reason: { type: String, default: 'Doctor unavailable' },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    leaveEntitlements: {
+      casualLeave: { type: Number, default: 12 },
+      sickLeave: { type: Number, default: 10 },
+      annualLeave: { type: Number, default: 15 },
+      emergencyLeave: { type: Number, default: 5 },
+      studyLeave: { type: Number, default: 7 },
+    },
+    otQualifications: {
+      eligibleRoles: [{ type: String }], // 'primary_surgeon', 'assistant_surgeon', 'anesthetist', 'scrub_nurse', 'circulating_nurse', 'ot_nurse', 'ot_technician', 'anesthesia_technician'
+      specializedSkills: [{ type: String }],
+      approvedSpecialties: [{ type: String }],
+      certifications: [
+        {
+          title: { type: String, default: '' },
+          issuingBody: { type: String, default: '' },
+          issueDate: { type: Date, default: null },
+          expiryDate: { type: Date, default: null },
+          certificateNumber: { type: String, default: '' },
+          verified: { type: Boolean, default: true },
+        },
+      ],
+      trainingStatus: {
+        type: String,
+        enum: ['certified', 'in_training', 'pending_evaluation', 'expired'],
+        default: 'certified',
+      },
     },
     hospital: {
       type: mongoose.Schema.Types.ObjectId,
@@ -157,9 +355,31 @@ const userSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'pending_verification', 'active', 'suspended', 'rejected', 'inactive'],
+      enum: [
+        'pending',
+        'pending_verification',
+        'active',
+        'suspended',
+        'rejected',
+        'inactive',
+        'on_probation',
+        'on_notice',
+        'resigned',
+        'terminated',
+      ],
       default: 'active',
     },
+    statusHistory: [
+      {
+        status: { type: String, required: true },
+        previousStatus: { type: String, default: '' },
+        changedAt: { type: Date, default: Date.now },
+        effectiveDate: { type: Date, default: Date.now },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        changerName: { type: String, default: '' },
+        reason: { type: String, default: '' },
+      },
+    ],
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -218,7 +438,7 @@ const userSchema = new mongoose.Schema(
 
 // Virtual for full name
 userSchema.virtual('fullName').get(function () {
-  return `${this.firstName} ${this.lastName}`;
+  return [this.firstName, this.middleName, this.lastName].filter(Boolean).join(' ');
 });
 
 // Pre-save hook: Hash password before saving if modified

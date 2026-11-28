@@ -253,6 +253,102 @@ class AuthController {
       next(error);
     }
   }
+
+  /**
+   * @route GET /api/v1/auth/security
+   * @desc Get security overview (active sessions count, last login, creation date)
+   */
+  async getSecurityInfo(req, res, next) {
+    try {
+      const userId = req.user._id;
+      if (String(userId) === 'super_admin_system') {
+        const saUser = await User.findOne({ email: env.superAdminEmail || 'devadharshinichitturi95@gmail.com' });
+        return ApiResponse.success(res, 'Security information fetched successfully', {
+          lastLogin: saUser?.lastLogin || req.user.lastLogin || new Date(),
+          createdAt: saUser?.createdAt || req.user.createdAt || new Date(),
+          activeSessionsCount: Math.max(1, (saUser?.refreshTokens || []).length),
+          email: saUser?.email || req.user.email,
+          role: 'SUPER_ADMIN',
+          department: 'Hospital Administration',
+        });
+      }
+
+      const user = await User.findById(userId);
+      if (!user) {
+        throw new ApiError(404, 'User account not found.');
+      }
+
+      return ApiResponse.success(res, 'Security information fetched successfully', {
+        lastLogin: user.lastLogin,
+        createdAt: user.createdAt,
+        activeSessionsCount: Math.max(1, (user.refreshTokens || []).length),
+        email: user.email,
+        role: user.roleName || user.role,
+        department: user.department || user.doctorProfile?.department || user.nurseProfile?.department || user.staffProfile?.department || '',
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * @route POST /api/v1/auth/revoke-other-sessions
+   * @desc Revoke all active sessions for current user except current one
+   */
+  async revokeOtherSessions(req, res, next) {
+    try {
+      const userId = req.user._id;
+      const ipAddress = req.ip || req.connection?.remoteAddress || '';
+      const userAgent = req.headers['user-agent'] || '';
+
+      if (String(userId) === 'super_admin_system') {
+        const email = env.superAdminEmail || 'devadharshinichitturi95@gmail.com';
+        const saUser = await User.findOne({ email });
+        if (saUser) {
+          const currentTokens = saUser.refreshTokens || [];
+          saUser.refreshTokens = currentTokens.length > 0 ? [currentTokens[currentTokens.length - 1]] : [];
+          saUser.markModified('refreshTokens');
+          await saUser.save({ validateBeforeSave: false });
+        }
+        return ApiResponse.success(res, 'All other active sessions have been revoked successfully.', {
+          activeSessionsCount: 1,
+          revokedCount: 0,
+        });
+      }
+
+      const user = await User.findById(userId);
+      if (!user) {
+        throw new ApiError(404, 'User account not found.');
+      }
+
+      const currentTokens = user.refreshTokens || [];
+      const preservedTokens = currentTokens.length > 0 ? [currentTokens[currentTokens.length - 1]] : [];
+      const revokedCount = Math.max(0, currentTokens.length - preservedTokens.length);
+
+      user.refreshTokens = preservedTokens;
+      user.markModified('refreshTokens');
+      await user.save({ validateBeforeSave: false });
+
+      await AuditLog.create({
+        user: user._id,
+        userEmail: user.email,
+        userRole: user.roleName,
+        action: 'REVOKE_OTHER_SESSIONS',
+        module: 'auth',
+        ipAddress,
+        userAgent,
+        status: 'SUCCESS',
+        details: { revokedCount },
+      });
+
+      return ApiResponse.success(res, 'All other active sessions have been revoked successfully.', {
+        activeSessionsCount: 1,
+        revokedCount,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AuthController();

@@ -35,6 +35,7 @@ import LabPatientsTab from './lab/LabPatientsTab';
 import CriticalResultsTab from './lab/CriticalResultsTab';
 import LabNotificationsTab from './lab/LabNotificationsTab';
 import LabProfileTab from './lab/LabProfileTab';
+import LabSettingsTab from './lab/LabSettingsTab';
 
 export default function LabTechnicianDashboard() {
   const { user } = useAuth();
@@ -75,6 +76,7 @@ export default function LabTechnicianDashboard() {
           case 'requests':
             return (
               <LabRequestsTab
+                user={user}
                 onNavigateTab={handleNavigateTab}
               />
             );
@@ -88,18 +90,21 @@ export default function LabTechnicianDashboard() {
           case 'tracking':
             return (
               <SampleTrackingTab
+                user={user}
                 onNavigateTab={handleNavigateTab}
               />
             );
           case 'catalog':
             return (
               <TestCatalogTab
+                user={user}
                 onNavigateTab={handleNavigateTab}
               />
             );
           case 'processing':
             return (
               <TestProcessingTab
+                user={user}
                 activeSample={activeSampleForProcessing}
                 onNavigateTab={handleNavigateTab}
               />
@@ -146,6 +151,13 @@ export default function LabTechnicianDashboard() {
             return (
               <LabProfileTab
                 user={user}
+              />
+            );
+          case 'settings':
+            return (
+              <LabSettingsTab
+                user={user}
+                onNavigateTab={handleNavigateTab}
               />
             );
           default:

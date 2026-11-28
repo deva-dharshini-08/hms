@@ -269,22 +269,7 @@ export default function HospitalAuditLogsTab() {
         </div>
 
         <div className="ha-page-header__right">
-          <button
-            type="button"
-            className="ha-btn ha-btn--secondary ha-btn--sm"
-            onClick={() => fetchAuditLogs(true)}
-            disabled={loading || refreshing}
-            title="Refresh audit logs from server"
-            aria-label="Refresh audit logs"
-          >
-            <RotateCcw
-              size={14}
-              className={refreshing ? 'ha-spin' : ''}
-              style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }}
-            />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+                  </div>
       </div>
 
       {/* ─── Panel & Filter Toolbar ─────────────────────────────────── */}

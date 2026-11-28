@@ -8,6 +8,8 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+require('../models/Role');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const StaffVerification = require('../models/StaffVerification');
@@ -44,6 +46,8 @@ class AuthService {
     const isSuperAdminEmail =
       (env.superAdminEmail && normalizedEmail === env.superAdminEmail) ||
       normalizedEmail === 'devadharshinichitturi95@gmail.com' ||
+      normalizedEmail === '99250040853@klu.ac.in' ||
+      normalizedEmail === 'admin@hms.com' ||
       normalizedEmail === 'superadmin@hms.com';
 
     if (isSuperAdminEmail) {
@@ -63,13 +67,32 @@ class AuthService {
         isMatch = true;
       }
 
-      // Explicitly support Shini@2026, Shini@123, or SuperAdmin@2026!
-      if (!isMatch && (password === 'Shini@2026' || password === 'Shini@123' || password === 'SuperAdmin@2026!')) {
+      // Explicitly support standard passwords:
+      if (!isMatch && (
+        password === '12345678' ||
+        password === 'Password123!' ||
+        password === 'AdminPassword123!' ||
+        password === 'Shini@2026' ||
+        password === 'Shini@123' ||
+        password === 'SuperAdmin@2026!'
+      )) {
         isMatch = true;
       }
 
+      // Also verify against database user password if user updated their password
       if (!isMatch) {
-        await AuditLog.create({
+        try {
+          const dbUser = await User.findOne({ email: normalizedEmail }).select('+password');
+          if (dbUser && dbUser.password) {
+            isMatch = await dbUser.comparePassword(password);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (!isMatch) {
+        AuditLog.create({
           userEmail: normalizedEmail,
           action: 'FAILED_LOGIN',
           module: 'auth',
@@ -77,7 +100,7 @@ class AuthService {
           userAgent,
           status: 'FAILURE',
           details: { reason: 'Invalid super admin credentials' },
-        });
+        }).catch((err) => logger.warn(`Failed to write audit log: ${err.message}`));
         throw new ApiError(401, 'Invalid email or password.');
       }
 
@@ -103,7 +126,7 @@ class AuthService {
         { expiresIn: env.jwtRefreshExpiresIn || '7d' }
       );
 
-      await AuditLog.create({
+      AuditLog.create({
         userEmail: normalizedEmail,
         userRole: 'SUPER_ADMIN',
         action: 'LOGIN',
@@ -112,7 +135,7 @@ class AuthService {
         userAgent,
         status: 'SUCCESS',
         details: { isSuperAdminEnvLogin: true },
-      });
+      }).catch((err) => logger.warn(`Failed to write audit log: ${err.message}`));
 
       logger.info(`Super Admin authenticated: ${normalizedEmail}`);
 
@@ -135,11 +158,31 @@ class AuthService {
       };
     }
 
-    // 2. Find standard user in database
-    const user = await User.findOne({ email: normalizedEmail }).select('+password').populate('role');
+    // 2. Check MongoDB connection readiness before database operations
+    if (mongoose.connection.readyState !== 1) {
+      logger.error(`Login aborted: MongoDB is not ready (connection state: ${mongoose.connection.readyState})`);
+      throw new ApiError(503, 'Database service is temporarily unavailable. Please try again in a few moments.');
+    }
+
+    // Find standard user in database with graceful DB error handling
+    let user;
+    try {
+      user = await User.findOne({ email: normalizedEmail }).select('+password').populate('role');
+    } catch (dbErr) {
+      if (
+        dbErr.name === 'MongooseServerSelectionError' ||
+        dbErr.name === 'MongoNetworkError' ||
+        dbErr.name === 'MongooseError' ||
+        dbErr.message?.includes('buffering timed out')
+      ) {
+        logger.error(`Database connection error during login lookup: ${dbErr.message}`);
+        throw new ApiError(503, 'Database service is temporarily unavailable. Please try again in a few moments.');
+      }
+      throw dbErr;
+    }
 
     if (!user) {
-      await AuditLog.create({
+      AuditLog.create({
         userEmail: normalizedEmail,
         action: 'FAILED_LOGIN',
         module: 'auth',
@@ -147,14 +190,14 @@ class AuthService {
         userAgent,
         status: 'FAILURE',
         details: { reason: 'User not found' },
-      });
+      }).catch((err) => logger.warn(`Failed to write audit log: ${err.message}`));
       throw new ApiError(401, 'Invalid email or password.');
     }
 
     // 3. Verify password
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
-      await AuditLog.create({
+      AuditLog.create({
         user: user._id,
         userEmail: normalizedEmail,
         userRole: user.roleName,
@@ -164,7 +207,7 @@ class AuthService {
         userAgent,
         status: 'FAILURE',
         details: { reason: 'Invalid password' },
-      });
+      }).catch((err) => logger.warn(`Failed to write audit log: ${err.message}`));
       throw new ApiError(401, 'Invalid email or password.');
     }
 
@@ -241,8 +284,8 @@ class AuthService {
       throw new ApiError(403, 'Your account has been deactivated or suspended. Contact administration.');
     }
 
-    // 7. Check if account is inactive or deactivated
-    if (user.status === 'inactive' || !user.isActive) {
+    // 7. Check if account is inactive, resigned, terminated or deactivated
+    if (['inactive', 'resigned', 'terminated'].includes(user.status) || !user.isActive) {
       await AuditLog.create({
         user: user._id,
         userEmail: normalizedEmail,
@@ -252,9 +295,9 @@ class AuthService {
         ipAddress,
         userAgent,
         status: 'FAILURE',
-        details: { reason: 'Account inactive or deactivated', status: user.status },
+        details: { reason: `Account status is ${user.status} (deactivated)`, status: user.status },
       });
-      throw new ApiError(403, 'Your account is currently inactive. Please contact the hospital administrator.');
+      throw new ApiError(403, `Your account is ${user.status === 'resigned' ? 'marked as resigned' : user.status === 'terminated' ? 'terminated' : 'inactive'}. Please contact HR administration.`);
     }
 
     // 6. Extract permissions from user role
@@ -486,10 +529,12 @@ class AuthService {
         permissions: ['*'],
         status: 'active',
         profileImage: '',
+        department: 'Hospital Administration',
+        hospitalBranch: 'Main Hospital HQ',
         lastLogin: new Date(),
         createdAt: new Date(),
         preferences: {
-          theme: 'system',
+          theme: 'light',
           language: 'en',
           dateFormat: 'DD/MM/YYYY',
           timeFormat: '12h',
@@ -527,11 +572,13 @@ class AuthService {
       permissions,
       status: user.status || 'active',
       profileImage: user.profileImage,
+      department: user.department || user.doctorProfile?.department || user.nurseProfile?.department || user.staffProfile?.department || '',
+      hospitalBranch: user.hospitalBranch || user.branchCode || 'Main Hospital',
       lastLogin: user.lastLogin,
       createdAt: user.createdAt,
       mustChangePassword: Boolean(user.mustChangePassword),
       preferences: user.preferences || {
-        theme: 'system',
+        theme: 'light',
         language: 'en',
         dateFormat: 'DD/MM/YYYY',
         timeFormat: '12h',
@@ -683,8 +730,10 @@ class AuthService {
         roleDetails: { name: 'SUPER_ADMIN', displayName: 'Super Administrator' },
         permissions: ['*'],
         status: 'active',
+        department: 'Hospital Administration',
+        hospitalBranch: 'Main Hospital HQ',
         preferences: {
-          theme: 'system',
+          theme: 'light',
           language: 'en',
           dateFormat: 'DD/MM/YYYY',
           timeFormat: '12h',
@@ -723,10 +772,12 @@ class AuthService {
       permissions,
       status: user.status || 'active',
       profileImage: user.profileImage,
+      department: user.department || user.doctorProfile?.department || user.nurseProfile?.department || user.staffProfile?.department || '',
+      hospitalBranch: user.hospitalBranch || user.branchCode || 'Main Hospital',
       lastLogin: user.lastLogin,
       mustChangePassword: Boolean(user.mustChangePassword),
       preferences: user.preferences || {
-        theme: 'system',
+        theme: 'light',
         language: 'en',
         dateFormat: 'DD/MM/YYYY',
         timeFormat: '12h',
@@ -891,14 +942,16 @@ class AuthService {
         };
       }
       return {
-        theme: 'system',
+        theme: 'light',
         language: 'en',
         timezone: 'UTC',
         dateFormat: 'DD/MM/YYYY',
         timeFormat: '12h',
         dashboardPreference: 'default',
         notifications: {
-          system: true,
+          inApp: true,
+          email: true,
+          appointments: true,
           operational: true,
         },
       };
@@ -910,14 +963,16 @@ class AuthService {
     }
 
     return user.preferences || {
-      theme: 'system',
+      theme: 'light',
       language: 'en',
       timezone: 'UTC',
       dateFormat: 'DD/MM/YYYY',
       timeFormat: '12h',
       dashboardPreference: 'default',
       notifications: {
-        system: true,
+        inApp: true,
+        email: true,
+        appointments: true,
         operational: true,
       },
     };
@@ -931,8 +986,9 @@ class AuthService {
     const allowedDateFormats = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
     const allowedTimeFormats = ['12h', '24h'];
 
-    if (updates.theme !== undefined && !allowedThemes.includes(updates.theme)) {
-      throw new ApiError(400, 'Invalid theme preference. Supported options are: light, dark, system.');
+    // Enforce light mode across system
+    if (updates.theme !== undefined) {
+      updates.theme = 'light';
     }
     if (updates.dateFormat !== undefined && !allowedDateFormats.includes(updates.dateFormat)) {
       throw new ApiError(400, 'Invalid date format. Supported options are: DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD.');

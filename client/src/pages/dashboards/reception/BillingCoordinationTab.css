@@ -1,0 +1,787 @@
+/**
+ * Reception & Front Desk – Billing Coordination Styles
+ * Professional, clean hospital management design system (#0891b2 primary)
+ */
+
+.rec-billing {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  color: var(--text-primary, #1e293b);
+  box-sizing: border-box;
+}
+
+/* ── Header ── */
+.rec-billing__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: var(--bg-card, #ffffff);
+  padding: 1.5rem 1.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.rec-billing__header-left {
+  max-width: 650px;
+}
+
+.rec-billing__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  margin-bottom: 0.5rem;
+}
+
+.rec-billing__title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  margin: 0 0 0.35rem 0;
+  letter-spacing: -0.02em;
+}
+
+.rec-billing__subtitle {
+  font-size: 0.88rem;
+  color: var(--text-secondary, #64748b);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.rec-billing__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* ── Buttons ── */
+.rec-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rec-btn--primary {
+  background-color: #0891b2;
+  color: #ffffff;
+  border-color: #0891b2;
+}
+
+.rec-btn--primary:hover:not(:disabled) {
+  background-color: #0e7490;
+  border-color: #0e7490;
+}
+
+.rec-btn--secondary {
+  background-color: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.rec-btn--secondary:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.rec-btn--success {
+  background-color: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
+}
+
+.rec-btn--success:hover:not(:disabled) {
+  background-color: #15803d;
+}
+
+.rec-btn--danger {
+  background-color: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+}
+
+.rec-btn--danger:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+
+.rec-btn--sm {
+  font-size: 0.78rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+}
+
+.rec-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rec-spin {
+  animation: recSpin 1s linear infinite;
+}
+
+@keyframes recSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ── Feedback Alert ── */
+.rec-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.rec-alert--success {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.rec-alert--error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.rec-alert--info {
+  background-color: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #075985;
+}
+
+/* ── 11 KPI Summary Cards ── */
+.rec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+
+.rec-kpi-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  position: relative;
+  overflow: hidden;
+}
+
+.rec-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  border-color: #0891b2;
+}
+
+.rec-kpi-card--active {
+  border-color: #0891b2 !important;
+  background-color: #f0fdfa !important;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.3) !important;
+}
+
+.rec-kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rec-kpi-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rec-kpi-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rec-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  letter-spacing: -0.02em;
+}
+
+.rec-kpi-subtext {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+/* ── Patient Search & Verification Section ── */
+.rec-patient-search-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.rec-search-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rec-search-icon {
+  position: absolute;
+  left: 14px;
+  color: #94a3b8;
+}
+
+.rec-search-input {
+  width: 100%;
+  padding: 0.7rem 2.8rem 0.7rem 2.7rem;
+  font-size: 0.92rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.rec-search-input:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+}
+
+.rec-search-clear {
+  position: absolute;
+  right: 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #94a3b8;
+  padding: 0;
+}
+
+.rec-patient-matched-card {
+  margin-top: 1.15rem;
+  padding: 1.15rem 1.25rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rec-patient-matched-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  align-items: center;
+}
+
+.rec-patient-info-block {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.rec-patient-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0891b2, #0284c7);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.rec-patient-financial-summary {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.rec-fin-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rec-fin-pill__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.rec-fin-pill__value {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+/* ── Filter Toolbar ── */
+.rec-toolbar {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.rec-toolbar-input {
+  flex: 1 1 240px;
+  position: relative;
+}
+
+.rec-form-input,
+.rec-form-select {
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.15s;
+  box-sizing: border-box;
+}
+
+.rec-form-input:focus,
+.rec-form-select:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+.rec-toolbar-filter-item {
+  min-width: 140px;
+}
+
+/* ── Table Card ── */
+.rec-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.rec-card-header {
+  padding: 1.15rem 1.5rem;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.rec-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin: 0;
+}
+
+.rec-card-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #64748b);
+  margin: 0.2rem 0 0 0;
+}
+
+.rec-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.rec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.rec-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  white-space: nowrap;
+}
+
+.rec-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.rec-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* ── Badges ── */
+.rec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.rec-badge--paid {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.rec-badge--partially-paid {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.rec-badge--unpaid {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.rec-badge--cancelled {
+  background-color: #f1f5f9;
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.rec-badge--refunded {
+  background-color: #ede9fe;
+  color: #6d28d9;
+}
+
+.rec-badge--type-opd {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.rec-badge--type-ipd {
+  background-color: #fce7f3;
+  color: #be185d;
+}
+
+.rec-badge--type-pharm {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.rec-badge--type-rad {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.rec-badge--type-lab {
+  background-color: #ede9fe;
+  color: #5b21b6;
+}
+
+/* ── Action Buttons Cell ── */
+.rec-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+/* ── Pagination ── */
+.rec-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.85rem 1.5rem;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  background-color: #fafafa;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.rec-pagination-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ── Slide-Out Drawer ── */
+.rec-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  animation: recFadeIn 0.2s ease;
+}
+
+.rec-drawer {
+  width: 100%;
+  max-width: 680px;
+  background: #ffffff;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  animation: recSlideLeft 0.25s ease;
+}
+
+@keyframes recSlideLeft {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes recFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.rec-drawer-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background-color: #f8fafc;
+}
+
+.rec-drawer-tabs {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  padding: 0 1rem;
+  overflow-x: auto;
+}
+
+.rec-drawer-tab-btn {
+  padding: 0.85rem 1rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #64748b;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.rec-drawer-tab-btn--active {
+  color: #0891b2;
+  border-bottom-color: #0891b2;
+}
+
+.rec-drawer-body {
+  padding: 1.5rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.rec-drawer-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ── Modals ── */
+.rec-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.55);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: recFadeIn 0.2s ease;
+}
+
+.rec-modal-card {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.rec-modal-header {
+  padding: 1.15rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f8fafc;
+}
+
+.rec-modal-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+}
+
+.rec-modal-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.rec-modal-close:hover {
+  color: #0f172a;
+}
+
+.rec-modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.rec-modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* ── Form Controls ── */
+.rec-form-group {
+  margin-bottom: 1.1rem;
+}
+
+.rec-form-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 0.35rem;
+}
+
+.rec-form-hint {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-top: 0.25rem;
+}
+
+/* ── Printable Slips & Invoices ── */
+.rec-print-area {
+  background: #ffffff;
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .rec-print-area, .rec-print-area * {
+    visibility: visible;
+  }
+  .rec-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+  }
+}
+
+/* ── Responsive Breakpoints ── */
+@media (max-width: 1024px) {
+  .rec-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .rec-billing__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rec-billing__header-actions {
+    justify-content: flex-start;
+  }
+  .rec-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rec-toolbar-filter-item {
+    width: 100%;
+  }
+  .rec-drawer {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .rec-billing {
+    gap: 1rem;
+  }
+  .rec-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .rec-modal-card {
+    margin: 0.5rem;
+    max-height: 95vh;
+  }
+}
+

@@ -33,6 +33,7 @@ import BillingCoordinationTab from './reception/BillingCoordinationTab';
 import PatientSearchTab from './reception/PatientSearchTab';
 import NotificationsTab from './reception/NotificationsTab';
 import ReceptionProfileTab from './reception/ReceptionProfileTab';
+import ReceptionSettingsTab from './reception/ReceptionSettingsTab';
 
 // Modals
 import BookAppointmentModal from './reception/BookAppointmentModal';
@@ -86,6 +87,7 @@ export default function ReceptionistDashboard() {
           case 'register-patient':
             return (
               <PatientRegistrationTab
+                user={user}
                 onNavigateTab={handleNavigateTab}
                 onSelectPatient={handleSelectPatient}
                 onOpenBookAppointment={handleOpenBookAppointment}
@@ -98,6 +100,7 @@ export default function ReceptionistDashboard() {
                 onNavigateTab={handleNavigateTab}
                 onSelectPatient={handleSelectPatient}
                 onOpenBookAppointment={handleOpenBookAppointment}
+                user={user}
               />
             );
 
@@ -146,6 +149,7 @@ export default function ReceptionistDashboard() {
               />
             );
 
+          case 'billing':
           case 'billing-coord':
             return (
               <BillingCoordinationTab
@@ -161,6 +165,7 @@ export default function ReceptionistDashboard() {
                 onNavigateTab={handleNavigateTab}
                 onSelectPatient={handleSelectPatient}
                 onOpenBookAppointment={handleOpenBookAppointment}
+                user={user}
               />
             );
 
@@ -170,12 +175,21 @@ export default function ReceptionistDashboard() {
                 onNavigateTab={handleNavigateTab}
                 onSelectPatient={handleSelectPatient}
                 onOpenBookAppointment={handleOpenBookAppointment}
+                user={user}
               />
             );
 
           case 'profile':
             return (
               <ReceptionProfileTab
+                user={user}
+                onNavigateTab={handleNavigateTab}
+              />
+            );
+
+          case 'settings':
+            return (
+              <ReceptionSettingsTab
                 user={user}
                 onNavigateTab={handleNavigateTab}
               />

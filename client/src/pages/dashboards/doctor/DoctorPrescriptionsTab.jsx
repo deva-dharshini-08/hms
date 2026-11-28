@@ -412,18 +412,6 @@ export default function DoctorPrescriptionsTab({ onNavigateTab, onOpenPatientRec
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button
             type="button"
-            onClick={handleRefresh}
-            disabled={refreshing || loading}
-            className="btn btn--outline btn--sm"
-            title="Refresh prescriptions list"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem' }}
-          >
-            <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setShowNewModal(true)}
             className="btn btn--primary btn--sm"
             style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem' }}

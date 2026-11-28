@@ -42,6 +42,8 @@ router.get('/prescriptions/:id', patientController.getPrescriptionById);
 // Diagnostics: Lab Reports
 router.get('/lab-reports', patientController.getLabReports);
 router.get('/lab-reports/:id', patientController.getLabReportById);
+router.get('/lab-reports/:id/download', patientController.downloadLabReportPdf);
+router.get('/lab-reports/:id/preview', patientController.previewLabReportPdf);
 
 // Diagnostics: Radiology & Imaging Reports
 router.get('/radiology-reports', patientController.getRadiologyReports);

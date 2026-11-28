@@ -1,0 +1,401 @@
+/* ==========================================================================
+   Laboratory Requests Workstation Styles
+   Hospital Management System — Laboratory Diagnostics
+   ========================================================================== */
+
+.lab-requests-page {
+  padding: 1.5rem;
+  max-width: 1600px;
+  margin: 0 auto;
+  font-family: inherit;
+  color: #0f172a;
+}
+
+/* ── Breadcrumb & Header ── */
+.lab-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-bottom: 0.5rem;
+}
+.lab-breadcrumb-item--active {
+  color: #0891b2;
+  font-weight: 600;
+}
+
+.lab-requests-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.lab-requests-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 0.35rem;
+  letter-spacing: -0.02em;
+}
+
+.lab-requests-subtitle {
+  font-size: 0.9rem;
+  color: #64748b;
+  margin: 0;
+  max-width: 680px;
+  line-height: 1.45;
+}
+
+.lab-requests-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* ── Section A: Summary Cards Grid ── */
+.lab-req-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.lab-req-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  position: relative;
+  text-align: left;
+}
+.lab-req-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
+}
+.lab-req-card--active {
+  border-color: #0891b2;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.2);
+}
+
+.lab-req-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.lab-req-card__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.lab-req-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lab-req-card__icon--cyan { background: #e0f2fe; color: #0284c7; }
+.lab-req-card__icon--amber { background: #fef3c7; color: #d97706; }
+.lab-req-card__icon--blue { background: #eff6ff; color: #2563eb; }
+.lab-req-card__icon--purple { background: #f3e8ff; color: #9333ea; }
+.lab-req-card__icon--green { background: #dcfce7; color: #16a34a; }
+.lab-req-card__icon--indigo { background: #e0e7ff; color: #4f46e5; }
+
+.lab-req-card__val {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+  margin-bottom: 0.35rem;
+}
+
+.lab-req-card__subtext {
+  font-size: 0.74rem;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── Section B: Status Navigation Tabs ── */
+.lab-tabs-scroll {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.lab-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: transparent;
+  color: #64748b;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.lab-tab-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.lab-tab-btn--active {
+  background: #ffffff;
+  color: #0891b2;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.lab-tab-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.lab-tab-btn--active .lab-tab-count {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+/* ── Section C: Filter Bar ── */
+.lab-filter-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.lab-filter-top-row {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lab-filter-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 280px;
+}
+.lab-filter-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+}
+.lab-filter-search-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem 0.5rem 2.25rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  background: #ffffff;
+  color: #0f172a;
+  outline: none;
+}
+.lab-filter-search-input:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+.lab-filter-controls-grid {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lab-filter-select-item {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+.lab-filter-select-item:focus {
+  border-color: #0891b2;
+}
+
+/* ── Section D: Data Table ── */
+.lab-table-container {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.lab-requests-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.lab-requests-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.lab-requests-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.lab-requests-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+/* ── Badges ── */
+.lab-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lab-pill--stat { background: #fee2e2; color: #b91c1c; font-weight: 700; }
+.lab-pill--urgent { background: #fef3c7; color: #b45309; }
+.lab-pill--routine { background: #f1f5f9; color: #475569; }
+
+.lab-pill--pending { background: #f1f5f9; color: #475569; }
+.lab-pill--collection-pending { background: #fef3c7; color: #b45309; }
+.lab-pill--sample-collected { background: #e0f2fe; color: #0369a1; }
+.lab-pill--received { background: #e0e7ff; color: #3730a3; }
+.lab-pill--processing { background: #ede9fe; color: #6d28d9; }
+.lab-pill--result-pending { background: #fae8ff; color: #86198f; }
+.lab-pill--verified { background: #ccfbf1; color: #0f766e; }
+.lab-pill--completed { background: #dcfce7; color: #15803d; }
+.lab-pill--cancelled { background: #fee2e2; color: #991b1b; }
+.lab-pill--recollection { background: #fee2e2; color: #b91c1c; font-weight: 700; }
+
+.lab-pill--paid { background: #dcfce7; color: #15803d; }
+.lab-pill--unpaid { background: #fee2e2; color: #991b1b; }
+
+/* ── Timeline Display ── */
+.lab-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  position: relative;
+  padding-left: 1.5rem;
+}
+.lab-timeline::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: #e2e8f0;
+}
+.lab-timeline-item {
+  position: relative;
+}
+.lab-timeline-dot {
+  position: absolute;
+  left: -1.5rem;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #0891b2;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px #0891b2;
+}
+
+/* ── Multi-select Test Chips in New Order Modal ── */
+.lab-selected-tests-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.75rem;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.lab-selected-test-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 0.4rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+/* ── Autocomplete Dropdown Box ── */
+.lab-autocomplete-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 1050;
+  margin-top: 4px;
+}
+.lab-autocomplete-item {
+  padding: 0.55rem 0.85rem;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  font-size: 0.84rem;
+}
+.lab-autocomplete-item:hover {
+  background: #f0fdfa;
+}
+

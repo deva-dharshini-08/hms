@@ -105,15 +105,6 @@ export default function SalesBillingTab({ onNavigateTab }) {
         <div className="pharm-header-actions">
           <button
             type="button"
-            className="pharm-btn pharm-btn--secondary"
-            onClick={fetchBills}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'rec-spin' : ''} />
-            <span>Refresh Bills</span>
-          </button>
-          <button
-            type="button"
             className="pharm-btn pharm-btn--primary"
             onClick={() => onNavigateTab('dispensing')}
           >

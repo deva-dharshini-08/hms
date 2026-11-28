@@ -18,6 +18,13 @@ const connectDB = async () => {
       serverSelectionTimeoutMS: 4000,
     });
     logger.info(`✅ MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
+    try {
+      const Role = require('../models/Role');
+      await Role.ensureCanonicalRoles();
+      logger.info('✅ System canonical roles verified and synchronized');
+    } catch (roleErr) {
+      logger.warn('⚠️ Canonical role sync warning:', roleErr.message);
+    }
     attachEventHandlers();
     return conn;
   } catch (primaryErr) {

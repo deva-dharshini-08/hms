@@ -15,7 +15,7 @@ const radiologyEquipmentSchema = new mongoose.Schema(
     },
     modality: {
       type: String,
-      enum: ['X-Ray', 'CT Scan', 'MRI', 'Ultrasound', 'Mammography', 'PET Scan'],
+      enum: ['X-Ray', 'CT Scan', 'MRI', 'Ultrasound', 'Mammography', 'PET Scan', 'Fluoroscopy', 'PET-CT'],
       required: [true, 'Modality is required'],
       index: true,
     },
@@ -23,6 +23,17 @@ const radiologyEquipmentSchema = new mongoose.Schema(
       type: String,
       default: '',
       trim: true,
+    },
+    hospital: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'HospitalSetting',
+      index: true,
+      default: null,
+    },
+    hospitalBranch: {
+      type: String,
+      trim: true,
+      default: '',
     },
     manufacturer: {
       type: String,

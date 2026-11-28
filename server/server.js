@@ -15,8 +15,8 @@ const startServer = async () => {
   await connectDB();
 
   // Start Express server
-  app.listen(env.port, () => {
-    logger.info(`🏥 HMS Server running on port ${env.port} [${env.nodeEnv}]`);
+  app.listen(env.port, '0.0.0.0', () => {
+    logger.info(`🏥 HMS Server running on port ${env.port} [${env.nodeEnv}] (Host: 0.0.0.0)`);
     logger.info(`   Health check: http://localhost:${env.port}/api/v1/health`);
   });
 };

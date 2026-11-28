@@ -10,7 +10,54 @@
 
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+/**
+ * Dynamically resolves the API base URL.
+ * Supports:
+ * - Localhost / 127.0.0.1 development (always points to localhost:5000)
+ * - Automatic host adaptation when accessing via network IP (e.g. 10.x.x.x:5173 -> 10.x.x.x:5000)
+ * - Production remote domain URLs
+ * - Default localhost fallback
+ */
+export const getApiBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_API_URL;
+
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    const host = window.location.hostname;
+    const protocol = window.location.protocol || 'http:';
+
+    // 1. If accessing via localhost / 127.0.0.1, always target localhost:5000
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return `${protocol}//localhost:5000/api/v1`;
+    }
+
+    // 2. If an explicit production remote URL is specified (e.g. https://api.hospital.com)
+    // and it is NOT a local/private IP address, honor it.
+    if (envUrl) {
+      try {
+        const parsed = new URL(envUrl);
+        const isPrivateOrLocal =
+          /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|192\.168\.\d+\.\d+)$/i.test(
+            parsed.hostname
+          );
+
+        if (!isPrivateOrLocal) {
+          return envUrl.replace(/\/$/, '');
+        }
+      } catch {
+        // Fallback to current host adaptation below
+      }
+    }
+
+    // 3. For any local area network (LAN) IP access (e.g. 10.x.x.x, 192.168.x.x, 172.x.x.x):
+    // Match the host that served the frontend page, pointing to backend port 5000
+    return `${protocol}//${host}:5000/api/v1`;
+  }
+
+  // Fallback for SSR or non-browser environments
+  return envUrl || 'http://localhost:5000/api/v1';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 // Create axios instance
 const api = axios.create({
@@ -25,6 +72,7 @@ const api = axios.create({
 // Attach JWT token to every request if available
 api.interceptors.request.use(
   (config) => {
+    config.baseURL = getApiBaseUrl();
     const token = localStorage.getItem('hms_access_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -64,10 +112,17 @@ api.interceptors.response.use(
       });
     }
 
-    // Network error or timeout
+    // Network error or timeout handling
+    const isTimeout =
+      error.code === 'ECONNABORTED' ||
+      (typeof error.message === 'string' && error.message.toLowerCase().includes('timeout'));
+
     return Promise.reject({
-      status: 0,
-      message: error.message || 'Network error. Please check your connection.',
+      status: isTimeout ? 408 : 0,
+      code: error.code,
+      message: isTimeout
+        ? 'Connection timed out. The server did not respond within 15 seconds. Please check that the backend server is running.'
+        : error.message || 'Network error. Please check your connection.',
       errors: [],
     });
   }

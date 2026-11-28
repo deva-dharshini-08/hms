@@ -1,42 +1,32 @@
 /**
  * HMS Pharmacy Management Workspace
  * 
- * Master Coordinator Component for all 15 Pharmacy operational modules:
- * 1.  dashboard          -> PharmacyOverviewTab
- * 2.  prescriptions      -> PrescriptionsTab
- * 3.  dispensing         -> DispensingTab
- * 4.  medicines          -> MedicinesTab
- * 5.  inventory          -> InventoryTab
- * 6.  batches            -> BatchesExpiryTab
- * 7.  purchase-orders    -> PurchaseOrdersTab
- * 8.  suppliers          -> SuppliersTab
- * 9.  billing            -> SalesBillingTab
- * 10. returns            -> ReturnsTab
- * 11. stock-adjustments  -> StockAdjustmentsTab
- * 12. low-stock          -> LowStockAlertsTab
- * 13. reports            -> ReportsTab
- * 14. notifications      -> NotificationsTab
- * 15. profile            -> PharmacyProfileTab
+ * Streamlined Master Coordinator Component implementing the consolidated
+ * 6 primary navigation pages according to Company Requirements:
+ * 
+ * 1. Dashboard                 -> PharmacyOverviewTab (Command Center)
+ * 2. Medicine Catalog          -> MedicinesTab (Formulary Directory)
+ * 3. Inventory & Expiry        -> InventoryExpiryTab (Stock, Batches, Low-Stock, Adjustments)
+ * 4. Prescription & Dispensing -> PrescriptionDispensingTab (Queue & Dispensing Workstation)
+ * 5. Sales & Billing           -> PharmacySalesBillingTab (Sales, Invoicing, Returns & Refunds)
+ * 6. Suppliers & Reports       -> SuppliersReportsTab (Suppliers, Purchase Orders, Reports)
+ * 
+ * Preserves legacy deep links and system workflows (notifications, profile).
  */
 
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 
-// 15 Sub-Module Tabs
+// Consolidated 6 Primary Modules
 import PharmacyOverviewTab from './pharmacy/PharmacyOverviewTab';
-import PrescriptionsTab from './pharmacy/PrescriptionsTab';
-import DispensingTab from './pharmacy/DispensingTab';
 import MedicinesTab from './pharmacy/MedicinesTab';
-import InventoryTab from './pharmacy/InventoryTab';
-import BatchesExpiryTab from './pharmacy/BatchesExpiryTab';
-import PurchaseOrdersTab from './pharmacy/PurchaseOrdersTab';
-import SuppliersTab from './pharmacy/SuppliersTab';
-import SalesBillingTab from './pharmacy/SalesBillingTab';
-import ReturnsTab from './pharmacy/ReturnsTab';
-import StockAdjustmentsTab from './pharmacy/StockAdjustmentsTab';
-import LowStockAlertsTab from './pharmacy/LowStockAlertsTab';
-import ReportsTab from './pharmacy/ReportsTab';
+import InventoryExpiryTab from './pharmacy/InventoryExpiryTab';
+import PrescriptionDispensingTab from './pharmacy/PrescriptionDispensingTab';
+import PharmacySalesBillingTab from './pharmacy/PharmacySalesBillingTab';
+import SuppliersReportsTab from './pharmacy/SuppliersReportsTab';
+
+// Auxiliary System Workflows
 import NotificationsTab from './pharmacy/NotificationsTab';
 import PharmacyProfileTab from './pharmacy/PharmacyProfileTab';
 
@@ -48,23 +38,82 @@ export default function PharmacyDashboard() {
   // Cross-module state for selecting a prescription to dispense immediately
   const [activePrescriptionForDispensing, setActivePrescriptionForDispensing] = useState(null);
 
-  // Tab switching helper
+  // Tab switching helper with legacy mapping support
   const handleNavigateTab = (tabId, extraData = null) => {
     if (tabId === 'dispensing' && extraData) {
       setActivePrescriptionForDispensing(extraData);
+      setSearchParams({ tab: 'prescription-dispensing', subtab: 'dispensing' });
+      return;
     }
-    setSearchParams({ tab: tabId });
+    if (tabId === 'dispensing') {
+      setSearchParams({ tab: 'prescription-dispensing', subtab: 'dispensing' });
+      return;
+    }
+    if (tabId === 'prescriptions') {
+      setSearchParams({ tab: 'prescription-dispensing', subtab: 'prescriptions' });
+      return;
+    }
+    if (tabId === 'history' || tabId === 'dispensations') {
+      setSearchParams({ tab: 'prescription-dispensing', subtab: 'history' });
+      return;
+    }
+    if (tabId === 'inventory') {
+      setSearchParams({ tab: 'inventory-expiry', subtab: 'stock' });
+      return;
+    }
+    if (tabId === 'batches') {
+      setSearchParams({ tab: 'inventory-expiry', subtab: 'batches' });
+      return;
+    }
+    if (tabId === 'low-stock') {
+      setSearchParams({ tab: 'inventory-expiry', subtab: 'low-stock' });
+      return;
+    }
+    if (tabId === 'stock-adjustments') {
+      setSearchParams({ tab: 'inventory-expiry', subtab: 'adjustments' });
+      return;
+    }
+    if (tabId === 'stock-movements' || tabId === 'movements') {
+      setSearchParams({ tab: 'inventory-expiry', subtab: 'movements' });
+      return;
+    }
+    if (tabId === 'billing') {
+      setSearchParams({ tab: 'sales-billing', subtab: 'invoices' });
+      return;
+    }
+    if (tabId === 'returns') {
+      setSearchParams({ tab: 'sales-billing', subtab: 'returns' });
+      return;
+    }
+    if (tabId === 'suppliers') {
+      setSearchParams({ tab: 'suppliers-reports', subtab: 'suppliers' });
+      return;
+    }
+    if (tabId === 'purchase-orders') {
+      setSearchParams({ tab: 'suppliers-reports', subtab: 'orders' });
+      return;
+    }
+    if (tabId === 'reports') {
+      setSearchParams({ tab: 'suppliers-reports', subtab: 'reports' });
+      return;
+    }
+    const params = { tab: tabId };
+    if (extraData?.subtab) {
+      params.subtab = extraData.subtab;
+    }
+    setSearchParams(params);
   };
 
   const handleSelectPrescription = (rx) => {
     setActivePrescriptionForDispensing(rx);
-    setSearchParams({ tab: 'dispensing' });
+    setSearchParams({ tab: 'prescription-dispensing', subtab: 'dispensing' });
   };
 
   return (
     <div className="pharmacy-portal" style={{ minHeight: '100%', width: '100%', maxWidth: 'none' }}>
       {(() => {
         switch (activeTab) {
+          // 1. Dashboard
           case 'dashboard':
             return (
               <PharmacyOverviewTab
@@ -73,44 +122,70 @@ export default function PharmacyDashboard() {
                 onSelectPrescription={handleSelectPrescription}
               />
             );
+
+          // 2. Medicine Catalog
+          case 'medicines':
+          case 'medicine-catalog':
+            return <MedicinesTab onNavigateTab={handleNavigateTab} />;
+
+          // 3. Inventory & Expiry
+          case 'inventory-expiry':
+          case 'inventory':
+            return <InventoryExpiryTab initialSubTab={searchParams.get('subtab') || 'stock'} onNavigateTab={handleNavigateTab} />;
+          case 'batches':
+            return <InventoryExpiryTab initialSubTab="batches" onNavigateTab={handleNavigateTab} />;
+          case 'low-stock':
+            return <InventoryExpiryTab initialSubTab="low-stock" onNavigateTab={handleNavigateTab} />;
+          case 'stock-adjustments':
+            return <InventoryExpiryTab initialSubTab="adjustments" onNavigateTab={handleNavigateTab} />;
+          case 'stock-movements':
+          case 'movements':
+            return <InventoryExpiryTab initialSubTab="movements" onNavigateTab={handleNavigateTab} />;
+
+          // 4. Prescription & Dispensing
+          case 'prescription-dispensing':
           case 'prescriptions':
             return (
-              <PrescriptionsTab
-                onNavigateTab={handleNavigateTab}
+              <PrescriptionDispensingTab
+                initialSubTab={searchParams.get('subtab') || 'prescriptions'}
+                activePrescription={activePrescriptionForDispensing}
                 onSelectPrescription={handleSelectPrescription}
+                onNavigateTab={handleNavigateTab}
               />
             );
           case 'dispensing':
             return (
-              <DispensingTab
+              <PrescriptionDispensingTab
+                initialSubTab="dispensing"
                 activePrescription={activePrescriptionForDispensing}
+                onSelectPrescription={handleSelectPrescription}
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'medicines':
-            return <MedicinesTab onNavigateTab={handleNavigateTab} />;
-          case 'inventory':
-            return <InventoryTab onNavigateTab={handleNavigateTab} />;
-          case 'batches':
-            return <BatchesExpiryTab onNavigateTab={handleNavigateTab} />;
-          case 'purchase-orders':
-            return <PurchaseOrdersTab onNavigateTab={handleNavigateTab} />;
-          case 'suppliers':
-            return <SuppliersTab onNavigateTab={handleNavigateTab} />;
+
+          // 5. Sales & Billing
+          case 'sales-billing':
           case 'billing':
-            return <SalesBillingTab onNavigateTab={handleNavigateTab} />;
+            return <PharmacySalesBillingTab initialSubTab={searchParams.get('subtab') || 'invoices'} onNavigateTab={handleNavigateTab} />;
           case 'returns':
-            return <ReturnsTab onNavigateTab={handleNavigateTab} />;
-          case 'stock-adjustments':
-            return <StockAdjustmentsTab onNavigateTab={handleNavigateTab} />;
-          case 'low-stock':
-            return <LowStockAlertsTab onNavigateTab={handleNavigateTab} />;
+            return <PharmacySalesBillingTab initialSubTab="returns" onNavigateTab={handleNavigateTab} />;
+
+          // 6. Suppliers & Reports
+          case 'suppliers-reports':
+            return <SuppliersReportsTab initialSubTab={searchParams.get('subtab') || 'overview'} onNavigateTab={handleNavigateTab} />;
+          case 'suppliers':
+            return <SuppliersReportsTab initialSubTab={searchParams.get('subtab') || 'suppliers'} onNavigateTab={handleNavigateTab} />;
+          case 'purchase-orders':
+            return <SuppliersReportsTab initialSubTab="orders" onNavigateTab={handleNavigateTab} />;
           case 'reports':
-            return <ReportsTab onNavigateTab={handleNavigateTab} />;
+            return <SuppliersReportsTab initialSubTab="purchase-reports" onNavigateTab={handleNavigateTab} />;
+
+          // Auxiliary System Integrations
           case 'notifications':
             return <NotificationsTab onNavigateTab={handleNavigateTab} />;
           case 'profile':
             return <PharmacyProfileTab />;
+
           default:
             return (
               <PharmacyOverviewTab

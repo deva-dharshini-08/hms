@@ -7,23 +7,14 @@
 
 import { createContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth.service';
+import { normalizeRoleKey } from '../pages/dashboards/roleNavigation';
 
 const AuthContext = createContext(null);
 
 function normalizeUserData(rawUser) {
   if (!rawUser) return null;
-  let normalizedRole = 'patient';
-  let roleDetails = rawUser.roleDetails || null;
-
-  if (typeof rawUser.role === 'object' && rawUser.role !== null) {
-    roleDetails = rawUser.role;
-    normalizedRole = String(rawUser.role.name || rawUser.role.roleName || rawUser.roleName || 'patient').toLowerCase();
-  } else if (typeof rawUser.role === 'string' && rawUser.role.trim()) {
-    normalizedRole = rawUser.role.toLowerCase();
-  } else if (rawUser.roleName) {
-    normalizedRole = String(rawUser.roleName).toLowerCase();
-  }
-
+  const normalizedRole = normalizeRoleKey(rawUser);
+  const roleDetails = rawUser.roleDetails || (typeof rawUser.role === 'object' && rawUser.role !== null ? rawUser.role : null);
   const roleName = rawUser.roleName || (roleDetails?.name ? String(roleDetails.name).toUpperCase() : normalizedRole.toUpperCase());
 
   return {

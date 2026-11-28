@@ -432,23 +432,7 @@ export default function DoctorAppointmentsTab({
             </div>
 
             {/* Refresh Action */}
-            <button
-              type="button"
-              onClick={() => fetchAppointments(true)}
-              disabled={refreshing}
-              className="btn btn--outline btn--sm"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                height: '32px',
-              }}
-              title="Refresh appointments"
-            >
-              <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-              <span>Refresh</span>
-            </button>
-          </div>
+            </div>
         </div>
       </section>
 

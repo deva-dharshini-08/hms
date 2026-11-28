@@ -18,9 +18,13 @@ const corsOptions = {
       env.clientUrl,
       'http://localhost:5173',
       'http://localhost:3000',
+      'http://172.20.5.218:5173',
+      'http://172.20.5.218:3000',
     ];
 
-    if (allowedOrigins.includes(origin)) {
+    const isLocalNetwork = /^http:\/\/(localhost|127\.0\.0\.1|172\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin);
+
+    if (allowedOrigins.includes(origin) || isLocalNetwork) {
       callback(null, true);
     } else if (env.isDev) {
       // In development, allow all origins but log a warning

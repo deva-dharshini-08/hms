@@ -12,7 +12,6 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTheme } from '../../context/useTheme';
 import { superadminService } from '../../services/superadmin.service';
 import {
   Settings,
@@ -21,8 +20,6 @@ import {
   Bell,
   Lock,
   Sun,
-  Moon,
-  Laptop,
   CheckCircle2,
   AlertTriangle,
   Eye,
@@ -59,8 +56,6 @@ const SUPPORTED_TIME_FORMATS = [
 ];
 
 export default function SuperAdminSettingsView({ onNavigateTab }) {
-  const { theme, effectiveTheme, setTheme } = useTheme();
-
   // Loading & Feedback
   const [loading, setLoading] = useState(true);
   const [savingPreferences, setSavingPreferences] = useState(false);
@@ -208,18 +203,6 @@ export default function SuperAdminSettingsView({ onNavigateTab }) {
       showToast(err?.response?.data?.message || err?.message || 'Failed to save notification preferences.', true);
     } finally {
       setSavingPreferences(false);
-    }
-  };
-
-  // Change Theme
-  const handleSelectTheme = async (selectedTheme) => {
-    try {
-      setTheme(selectedTheme);
-      await superadminService.updateSettings({ theme: selectedTheme });
-      setInitialPreferences((prev) => ({ ...prev, theme: selectedTheme }));
-      showToast(`Appearance changed to ${selectedTheme.charAt(0).toUpperCase() + selectedTheme.slice(1)} mode.`);
-    } catch {
-      // Local theme is still updated smoothly
     }
   };
 
@@ -563,108 +546,61 @@ export default function SuperAdminSettingsView({ onNavigateTab }) {
               </h3>
             </div>
             <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              Select your interface color mode. Applies globally across all screens and retains the Super Admin dark cockpit styling.
+              Standardized interface color mode across all clinical, administrative, and management workspaces.
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-              {/* Light Theme Option */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleSelectTheme('light')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleSelectTheme('light');
-                  }
-                }}
-                style={{
-                  padding: '1.15rem 1.25rem',
-                  borderRadius: '10px',
-                  border: `2px solid ${theme === 'light' ? '#0891b2' : 'var(--border-color)'}`,
-                  background: 'var(--bg-surface)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  position: 'relative',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Sun size={18} style={{ color: '#0891b2' }} />
-                    <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>Light Mode</strong>
+            <div
+              style={{
+                padding: '1.25rem 1.5rem',
+                borderRadius: '12px',
+                border: '2px solid #0891b2',
+                background: 'var(--bg-surface, #ffffff)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '8px',
+                      background: 'rgba(8, 145, 178, 0.1)',
+                      color: '#0891b2',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Sun size={20} />
                   </div>
-                  {theme === 'light' && <CheckCircle2 size={16} style={{ color: '#0891b2' }} />}
-                </div>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  High-clarity day mode with crisp surfaces and balanced medical teal accents.
-                </p>
-              </div>
-
-              {/* Dark Theme Option */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleSelectTheme('dark')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleSelectTheme('dark');
-                  }
-                }}
-                style={{
-                  padding: '1.15rem 1.25rem',
-                  borderRadius: '10px',
-                  border: `2px solid ${theme === 'dark' ? '#0891b2' : 'var(--border-color)'}`,
-                  background: 'var(--bg-surface)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  position: 'relative',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Moon size={18} style={{ color: '#0891b2' }} />
-                    <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>Dark Mode</strong>
+                  <div>
+                    <strong style={{ fontSize: '0.95rem', color: 'var(--text-primary, #0f172a)' }}>Light Mode</strong>
+                    <span
+                      style={{
+                        marginLeft: '0.65rem',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        padding: '0.15rem 0.5rem',
+                        borderRadius: '9999px',
+                        background: 'rgba(8, 145, 178, 0.12)',
+                        color: '#0891b2',
+                      }}
+                    >
+                      Active Standard
+                    </span>
                   </div>
-                  {theme === 'dark' && <CheckCircle2 size={16} style={{ color: '#0891b2' }} />}
                 </div>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  Low-glare cockpit with refined contrast, visible borders, and preserved header color.
-                </p>
-              </div>
-
-              {/* System Default Option */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => handleSelectTheme('system')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleSelectTheme('system');
-                  }
-                }}
-                style={{
-                  padding: '1.15rem 1.25rem',
-                  borderRadius: '10px',
-                  border: `2px solid ${theme === 'system' ? '#0891b2' : 'var(--border-color)'}`,
-                  background: 'var(--bg-surface)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  position: 'relative',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Laptop size={18} style={{ color: '#0891b2' }} />
-                    <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>System Default</strong>
-                  </div>
-                  {theme === 'system' && <CheckCircle2 size={16} style={{ color: '#0891b2' }} />}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#0891b2', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <CheckCircle2 size={18} />
+                  <span>Enabled</span>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  Automatically synchronizes with your device operating system display preferences.
-                </p>
               </div>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)', lineHeight: 1.5 }}>
+                High-clarity clinical day mode with crisp surfaces and balanced medical teal accents. Standardized for all hospital operations and patient safety.
+              </p>
             </div>
           </div>
 

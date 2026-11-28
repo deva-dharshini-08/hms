@@ -125,15 +125,6 @@ export default function PurchaseOrdersTab({ onNavigateTab: _onNavigateTab }) {
         <div className="pharm-header-actions">
           <button
             type="button"
-            className="pharm-btn pharm-btn--secondary"
-            onClick={fetchOrders}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'rec-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
             className="pharm-btn pharm-btn--primary"
             onClick={() => setShowCreateModal(true)}
           >

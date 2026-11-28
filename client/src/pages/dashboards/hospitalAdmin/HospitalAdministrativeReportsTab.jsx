@@ -132,22 +132,7 @@ export default function HospitalAdministrativeReportsTab({ initialHospitalSettin
           </p>
         </div>
         <div className="ha-page-header__right">
-          <button
-            type="button"
-            className="ha-btn ha-btn--secondary"
-            onClick={() => fetchReports(true)}
-            disabled={loading || refreshing}
-            aria-label="Refresh reports data"
-            id="refresh-reports-btn"
-          >
-            <RotateCcw
-              size={15}
-              className={refreshing ? 'ha-spin' : ''}
-              aria-hidden="true"
-            />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+                  </div>
       </div>
 
       {/* ─── Error State ────────────────────────────────────────── */}

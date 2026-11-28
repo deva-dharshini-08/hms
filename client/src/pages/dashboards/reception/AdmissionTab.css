@@ -1,0 +1,798 @@
+/**
+ * Inpatient Admission Management Stylesheet
+ * Hospital Management System (HMS) - Reception & Front Desk
+ * Accent: #0891b2 (Cyan / Teal) & #4f46e5 (Indigo)
+ */
+
+.adm-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  color: var(--text-primary, #0f172a);
+}
+
+/* ─── 1. Page Header ────────────────────────────────────────────── */
+.adm-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: #ffffff;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.adm-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.adm-header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  background: #ecfeff;
+  color: #0891b2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 9999px;
+  width: fit-content;
+  letter-spacing: 0.5px;
+}
+
+.adm-page-header h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.adm-page-header p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.adm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.adm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adm-btn--primary {
+  background: #0891b2;
+  color: #ffffff;
+  border-color: #0891b2;
+}
+
+.adm-btn--primary:hover:not(:disabled) {
+  background: #0e7490;
+}
+
+.adm-btn--secondary {
+  background: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.adm-btn--secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.adm-btn--danger {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+
+.adm-btn--danger:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.adm-btn--sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.adm-spin {
+  animation: adm-spin 1s linear infinite;
+}
+
+@keyframes adm-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ─── 2. KPI Summary Grid ────────────────────────────────────────── */
+.adm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.85rem;
+}
+
+.adm-kpi-card {
+  background: #ffffff;
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.adm-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.adm-kpi-card--active {
+  border-color: #0891b2 !important;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.2), 0 4px 12px rgba(0, 0, 0, 0.08);
+  background: #f0fdfa;
+}
+
+.adm-kpi-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.adm-kpi-card__title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.adm-kpi-card__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-kpi-card__value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.adm-kpi-card__sub {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 0.25rem;
+}
+
+/* ─── 3. View Switcher & Filter Toolbar ──────────────────────────── */
+.adm-toolbar {
+  background: #ffffff;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.adm-toolbar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.adm-view-switcher {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.adm-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.adm-view-btn--active {
+  background: #ffffff;
+  color: #0891b2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.adm-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.65rem;
+}
+
+.adm-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.82rem;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.adm-input:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+.adm-select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.82rem;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  cursor: pointer;
+}
+
+.adm-select:focus {
+  border-color: #0891b2;
+}
+
+/* ─── 4. Admissions Table ────────────────────────────────────────── */
+.adm-table-card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.adm-table-wrapper {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.adm-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.adm-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.adm-table tr:hover td {
+  background: #f8fafc;
+}
+
+.adm-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Badges */
+.adm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.adm-badge--admitted {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.adm-badge--pending {
+  background: #fef9c3;
+  color: #a16207;
+}
+
+.adm-badge--observation {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.adm-badge--discharged {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.adm-badge--transferred {
+  background: #fae8ff;
+  color: #86198f;
+}
+
+.adm-badge--cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.adm-badge--emergency {
+  background: #fee2e2;
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.adm-badge--routine {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.adm-badge--paid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.adm-badge--unpaid {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ─── 5. Ward Bed Matrix View ────────────────────────────────────── */
+.adm-ward-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.adm-ward-card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.adm-ward-card__header {
+  padding: 1rem 1.25rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.adm-ward-card__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.adm-ward-card__meta {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.adm-ward-card__stats {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.adm-bed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.85rem;
+  padding: 1.25rem;
+}
+
+.adm-bed-tile {
+  padding: 0.85rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.adm-bed-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.adm-bed-tile--available {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.adm-bed-tile--occupied {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  cursor: default;
+}
+
+.adm-bed-tile--reserved {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.adm-bed-tile--cleaning {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.adm-bed-tile--maintenance {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.adm-bed-tile__number {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.adm-bed-tile__room {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.adm-bed-tile__type {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  margin-top: 0.15rem;
+}
+
+.adm-bed-tile__status {
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-top: 0.35rem;
+}
+
+.adm-bed-tile__patient {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #b91c1c;
+  margin-top: 0.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── 6. Modals & Dialogs ────────────────────────────────────────── */
+.adm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.adm-modal-card {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: adm-modal-in 0.2s ease-out;
+}
+
+@keyframes adm-modal-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.adm-modal-header {
+  padding: 1.15rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+.adm-modal-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.adm-modal-subtitle {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.adm-modal-close {
+  background: none;
+  border: none;
+  font-size: 1.4rem;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.adm-modal-close:hover {
+  color: #0f172a;
+}
+
+.adm-modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.adm-modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+/* Form Layout */
+.adm-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+
+.adm-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.adm-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.adm-label-req {
+  color: #dc2626;
+  margin-left: 0.2rem;
+}
+
+/* Patient Card inside Modal */
+.adm-patient-card {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.adm-patient-card__name {
+  font-weight: 700;
+  color: #0369a1;
+  font-size: 0.92rem;
+}
+
+.adm-patient-card__meta {
+  font-size: 0.78rem;
+  color: #0284c7;
+  margin-top: 0.15rem;
+}
+
+/* Source Switcher */
+.adm-source-tabs {
+  display: flex;
+  border-bottom: 2px solid #e2e8f0;
+  gap: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.adm-source-tab {
+  padding: 0.5rem 0.25rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.adm-source-tab--active {
+  color: #0891b2;
+  border-bottom-color: #0891b2;
+}
+
+/* ─── 7. Slide-Out Details Drawer ────────────────────────────────── */
+.adm-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.adm-drawer {
+  background: #ffffff;
+  width: 100%;
+  max-width: 720px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+  animation: adm-drawer-in 0.25s ease-out;
+}
+
+@keyframes adm-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.adm-drawer__header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+.adm-drawer__nav {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  overflow-x: auto;
+}
+
+.adm-drawer__tab {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-drawer__tab--active {
+  color: #0891b2;
+  background: #ffffff;
+  border-bottom-color: #0891b2;
+}
+
+.adm-drawer__body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ─── 8. Thermal / Sheet Print Slip ──────────────────────────────── */
+.adm-print-area {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .adm-print-area, .adm-print-area * {
+    visibility: visible;
+  }
+  .adm-print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff;
+    padding: 2rem;
+    font-family: monospace;
+    font-size: 12px;
+    color: #000000;
+  }
+}
+
+/* ─── 9. Responsive Adjustments ──────────────────────────────────── */
+@media (max-width: 768px) {
+  .adm-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .adm-header-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .adm-header-actions .adm-btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .adm-drawer {
+    max-width: 100%;
+  }
+}
+

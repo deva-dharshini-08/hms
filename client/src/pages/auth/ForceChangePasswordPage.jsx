@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
-import { useTheme } from '../../context/useTheme';
 import { authService } from '../../services/auth.service';
 import {
   Lock,
@@ -21,8 +20,6 @@ import {
   ShieldCheck,
   LogOut,
   Heart,
-  Sun,
-  Moon,
   Check,
   X,
 } from 'lucide-react';
@@ -30,7 +27,6 @@ import {
 export default function ForceChangePasswordPage() {
   const navigate = useNavigate();
   const { user, updateUser, logout } = useAuth();
-  const { effectiveTheme, setTheme } = useTheme();
 
   const [formData, setFormData] = useState({
     currentPassword: '',
@@ -140,31 +136,6 @@ export default function ForceChangePasswordPage() {
         position: 'relative',
       }}
     >
-      {/* Theme toggle in top right */}
-      <button
-        type="button"
-        onClick={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')}
-        aria-label="Toggle theme"
-        style={{
-          position: 'absolute',
-          top: '1.25rem',
-          right: '1.25rem',
-          width: '38px',
-          height: '38px',
-          borderRadius: '50%',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          background: 'var(--bg-card, #ffffff)',
-          color: 'var(--text-secondary, #64748b)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-        }}
-      >
-        {effectiveTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-      </button>
-
       <div
         style={{
           width: '100%',

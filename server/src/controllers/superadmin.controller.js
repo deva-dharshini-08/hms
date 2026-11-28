@@ -23,6 +23,13 @@ const authService = require('../services/auth.service');
 const emailService = require('../services/email.service');
 const env = require('../config/env');
 const crypto = require('crypto');
+const {
+  CANONICAL_STAFF_ROLES,
+  STANDARD_DEPARTMENT_TEMPLATES,
+  normalizeRoleCode,
+  isDepartmentRecommendedForRole,
+  isDepartmentCompatibleWithRole,
+} = require('../utils/staffRoleDepartmentConfig');
 
 /**
  * Internal helper to find or initialize Super Admin user record in database
@@ -730,7 +737,79 @@ class SuperAdminController {
       if (firstName !== undefined && firstName.trim()) user.firstName = firstName.trim();
       if (lastName !== undefined && lastName.trim()) user.lastName = lastName.trim();
       if (phone !== undefined) user.phone = phone.trim();
-      if (department !== undefined) user.department = department.trim();
+
+      if (department !== undefined) {
+        const trimmedDept = String(department).trim();
+        if (!trimmedDept) {
+          throw new ApiError(400, 'Department cannot be empty.');
+        }
+
+        const targetHospitalId = user.hospital || user.hospitalId || (req.user ? (req.user.hospital || req.user.hospitalId) : null);
+        let canonicalDeptName = trimmedDept;
+
+        if (targetHospitalId) {
+          const belongsToTarget = await Department.findOne({
+            hospital: targetHospitalId,
+            $or: [
+              { name: new RegExp(`^${trimmedDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+              { code: trimmedDept.toUpperCase() },
+            ],
+          });
+
+          const belongsToAnotherHosp = await Department.findOne({
+            hospital: { $exists: true, $ne: null, $nin: [targetHospitalId] },
+            $or: [
+              { name: new RegExp(`^${trimmedDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+              { code: trimmedDept.toUpperCase() },
+            ],
+          });
+
+          const isStandardTemplate = STANDARD_DEPARTMENT_TEMPLATES.some(
+            (t) => t.name.toLowerCase() === trimmedDept.toLowerCase() || t.code.toUpperCase() === trimmedDept.toUpperCase()
+          );
+
+          if (!belongsToTarget && belongsToAnotherHosp && !isStandardTemplate) {
+            throw new ApiError(403, 'Unauthorized: Cannot assign a department belonging to another hospital.');
+          }
+
+          if (belongsToTarget) {
+            canonicalDeptName = belongsToTarget.name;
+          } else {
+            const totalDeptsInHosp = await Department.countDocuments({ hospital: targetHospitalId });
+            if (totalDeptsInHosp > 0) {
+              const fuzzyMatch = await Department.findOne({
+                hospital: targetHospitalId,
+                name: new RegExp(trimmedDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'),
+              });
+              if (fuzzyMatch) {
+                canonicalDeptName = fuzzyMatch.name;
+              } else {
+                const standardTmpl = STANDARD_DEPARTMENT_TEMPLATES.find(
+                  (t) => t.name.toLowerCase() === trimmedDept.toLowerCase() || t.code.toUpperCase() === trimmedDept.toUpperCase()
+                );
+                if (standardTmpl) {
+                  const createdDept = await Department.create({
+                    ...standardTmpl,
+                    hospital: targetHospitalId,
+                    isActive: true,
+                  });
+                  canonicalDeptName = createdDept.name;
+                } else {
+                  throw new ApiError(400, `Department '${trimmedDept}' is not configured in this hospital facility.`);
+                }
+              }
+            }
+          }
+        }
+
+        const userRoleCode = user.roleName || (user.role && user.role.name) || '';
+        if (!isDepartmentCompatibleWithRole(userRoleCode, canonicalDeptName)) {
+          throw new ApiError(400, `Invalid department assignment: Role '${userRoleCode}' is not compatible with department '${canonicalDeptName}'.`);
+        }
+
+        user.department = canonicalDeptName;
+      }
+
       if (specialization !== undefined) user.specialization = specialization.trim();
       if (qualification !== undefined) user.qualification = qualification.trim();
       if (licenseNumber !== undefined) user.licenseNumber = licenseNumber.trim();
@@ -792,12 +871,29 @@ class SuperAdminController {
         status = 'active',
       } = req.body;
 
-      if (!firstName || !lastName || !email || !role) {
-        throw new ApiError(400, 'First name, last name, email, and role are required.');
+      if (!firstName || !String(firstName).trim() || !lastName || !String(lastName).trim()) {
+        throw new ApiError(400, 'First name and last name are required.');
+      }
+      if (!email || !String(email).trim()) {
+        throw new ApiError(400, 'Staff email address is required.');
+      }
+      if (!role || !String(role).trim()) {
+        throw new ApiError(400, 'Staff role is required.');
       }
 
       const cleanEmail = email.trim().toLowerCase();
-      const targetRoleCode = role.trim().toUpperCase().replace(/[-\s]/g, '_');
+      const rawTargetRole = role.trim().toUpperCase().replace(/[-\s]/g, '_');
+      const targetRoleCode = normalizeRoleCode(rawTargetRole);
+
+      // Validate phone format if provided
+      if (phone && String(phone).trim()) {
+        const cleanPhone = String(phone).trim();
+        const digits = cleanPhone.replace(/\D/g, '');
+        const validPhoneChars = /^[0-9+()\-.\s]+$/;
+        if (!validPhoneChars.test(cleanPhone) || digits.length < 7 || digits.length > 15) {
+          throw new ApiError(400, 'Invalid phone number format. Please provide a valid contact number.');
+        }
+      }
 
       // Authorization checks:
       // Super Admin cannot be created via standard provisioning
@@ -810,26 +906,41 @@ class SuperAdminController {
         throw new ApiError(400, 'Patient accounts must be registered through the Reception & Front Desk module.');
       }
 
-      const requesterRole = (
-        req.user?.roleName ||
-        (req.user?.role && req.user.role.name) ||
-        (req.user?._id === 'super_admin_system' ? 'SUPER_ADMIN' : '')
-      ).toUpperCase();
-
       const ALLOWED_STAFF_ROLES = [
         'DOCTOR',
         'NURSE',
         'RECEPTIONIST',
         'PHARMACIST',
         'LAB_TECH',
+        'LAB_TECHNICIAN',
         'RADIOLOGY_STAFF',
         'BILLING_STAFF',
+        'HR_STAFF',
+        'OT_STAFF',
       ];
+
+      // Validate staff role validity against system canonical roles
+      if (!ALLOWED_STAFF_ROLES.includes(targetRoleCode) && targetRoleCode !== 'HOSPITAL_ADMIN') {
+        throw new ApiError(400, `Role '${role}' is not a valid system role.`);
+      }
+
+      const requesterRole = (
+        req.user?.roleName ||
+        (req.user?.role && req.user.role.name) ||
+        (req.user?._id === 'super_admin_system' ? 'SUPER_ADMIN' : '')
+      ).toUpperCase();
 
       let adminHospitalId = null;
       if (requesterRole === 'SUPER_ADMIN') {
         if (targetRoleCode !== 'HOSPITAL_ADMIN') {
-          throw new ApiError(403, 'Super Administrators are only permitted to provision Hospital Administrator accounts. Operational staff must be provisioned by Hospital Administration.');
+          // Super Admin provisioning operational staff: link to provided or default active hospital
+          adminHospitalId = req.body.hospital || req.body.hospitalId || req.user?.hospital || req.user?.hospitalId;
+          if (!adminHospitalId) {
+            const defaultHs = await HospitalSetting.findOne({ isActive: { $ne: false } });
+            if (defaultHs) {
+              adminHospitalId = defaultHs._id;
+            }
+          }
         }
       } else if (requesterRole === 'HOSPITAL_ADMIN') {
         // 2. HOSPITAL_ADMIN cannot create SUPER_ADMIN or another HOSPITAL_ADMIN
@@ -837,7 +948,7 @@ class SuperAdminController {
           throw new ApiError(403, 'Hospital Administrators cannot provision Administrator accounts.');
         }
         if (!ALLOWED_STAFF_ROLES.includes(targetRoleCode)) {
-          throw new ApiError(403, `Hospital Administrators can only create operational staff accounts (${ALLOWED_STAFF_ROLES.join(', ')}).`);
+          throw new ApiError(400, `Role '${role}' is not a valid system role.`);
         }
 
         // Determine authenticated admin's hospital
@@ -904,6 +1015,19 @@ class SuperAdminController {
         throw new ApiError(400, `A staff account with email '${cleanEmail}' already exists. Each staff member must have a unique login email address.`);
       }
 
+      // Check if license/registration number already exists where provided
+      if (licenseNumber && String(licenseNumber).trim()) {
+        const cleanLic = String(licenseNumber).trim();
+        const licQuery = { licenseNumber: cleanLic };
+        if (adminHospitalId) {
+          licQuery.$or = [{ hospital: adminHospitalId }, { hospitalId: adminHospitalId }];
+        }
+        const existingLicense = await User.findOne(licQuery);
+        if (existingLicense) {
+          throw new ApiError(400, `A staff account with license/registration ID '${cleanLic}' already exists.`);
+        }
+      }
+
       // Find role in DB
       let roleDoc = await Role.findOne({ name: targetRoleCode });
       if (!roleDoc) {
@@ -914,6 +1038,12 @@ class SuperAdminController {
             { displayName: new RegExp(`^${role.trim()}$`, 'i') },
           ],
         });
+      }
+
+      // If missing from DB but is a canonical system role, auto-initialize
+      if (!roleDoc && Role.ensureCanonicalRoles) {
+        await Role.ensureCanonicalRoles();
+        roleDoc = await Role.findOne({ name: targetRoleCode });
       }
 
       if (!roleDoc) {
@@ -940,6 +1070,75 @@ class SuperAdminController {
         ? (req.body.hospitalBranch || req.body.branchCode || req.user?.hospitalBranch || req.user?.branchCode || 'MAIN-01')
         : (req.body.hospitalBranch || req.body.branchCode || 'MAIN-01');
 
+      // Validate department
+      const rawDept = String(department || '').trim();
+      if (!rawDept) {
+        throw new ApiError(400, 'Department is required for staff assignment.');
+      }
+
+      const targetHospitalId = adminHospitalId || req.body.hospital || req.body.hospitalId || null;
+      let canonicalDeptName = rawDept;
+
+      if (targetHospitalId) {
+        const belongsToTarget = await Department.findOne({
+          hospital: targetHospitalId,
+          $or: [
+            { name: new RegExp(`^${rawDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+            { code: rawDept.toUpperCase() },
+          ],
+        });
+
+        const belongsToAnotherHosp = await Department.findOne({
+          hospital: { $exists: true, $ne: null, $nin: [targetHospitalId] },
+          $or: [
+            { name: new RegExp(`^${rawDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+            { code: rawDept.toUpperCase() },
+          ],
+        });
+
+        const isStandardTemplate = STANDARD_DEPARTMENT_TEMPLATES.some(
+          (t) => t.name.toLowerCase() === rawDept.toLowerCase() || t.code.toUpperCase() === rawDept.toUpperCase()
+        );
+
+        if (!belongsToTarget && belongsToAnotherHosp && !isStandardTemplate) {
+          throw new ApiError(403, 'Unauthorized: Cannot assign a department belonging to another hospital.');
+        }
+
+        if (belongsToTarget) {
+          canonicalDeptName = belongsToTarget.name;
+        } else {
+          const totalDeptsInHosp = await Department.countDocuments({ hospital: targetHospitalId });
+          if (totalDeptsInHosp > 0) {
+            const fuzzyMatch = await Department.findOne({
+              hospital: targetHospitalId,
+              name: new RegExp(rawDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'),
+            });
+            if (fuzzyMatch) {
+              canonicalDeptName = fuzzyMatch.name;
+            } else {
+              const standardTmpl = STANDARD_DEPARTMENT_TEMPLATES.find(
+                (t) => t.name.toLowerCase() === rawDept.toLowerCase() || t.code.toUpperCase() === rawDept.toUpperCase()
+              );
+              if (standardTmpl) {
+                const createdDept = await Department.create({
+                  ...standardTmpl,
+                  hospital: targetHospitalId,
+                  isActive: true,
+                });
+                canonicalDeptName = createdDept.name;
+              } else {
+                throw new ApiError(400, `Department '${rawDept}' is not configured in this hospital facility.`);
+              }
+            }
+          }
+        }
+      }
+
+      // Check role-to-department compatibility
+      if (!isDepartmentCompatibleWithRole(targetRoleCode, canonicalDeptName)) {
+        throw new ApiError(400, `Invalid department assignment: Role '${targetRoleCode}' is not compatible with department '${canonicalDeptName}'.`);
+      }
+
       const newUser = new User({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -948,15 +1147,15 @@ class SuperAdminController {
         phone: phone.trim(),
         role: roleDoc._id,
         roleName: roleDoc.name,
-        department: department.trim(),
+        department: canonicalDeptName,
         specialization: specialization.trim(),
         qualification: qualification.trim(),
         licenseNumber: licenseNumber.trim(),
         consultationFee: consultationFee ? Number(consultationFee) : 50,
         hospitalBranch: branchToAssign,
         branchCode: branchToAssign,
-        hospital: requesterRole === 'HOSPITAL_ADMIN' ? adminHospitalId : (req.body.hospital || null),
-        hospitalId: requesterRole === 'HOSPITAL_ADMIN' ? adminHospitalId : (req.body.hospital || null),
+        hospital: targetHospitalId,
+        hospitalId: targetHospitalId,
         status: status || 'active',
         isActive: isAccountActive,
         isEmailVerified: true,
@@ -1007,8 +1206,8 @@ class SuperAdminController {
         action: 'STAFF_PROVISIONED',
         module: 'user_management',
         resourceId: String(newUser._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           createdUserId: newUser._id,
@@ -1127,8 +1326,8 @@ class SuperAdminController {
         action: 'RESET_STAFF_CREDENTIALS',
         module: 'user_management',
         resourceId: String(user._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           targetEmail: user.email,
@@ -1166,6 +1365,8 @@ class SuperAdminController {
         'LAB_TECH',
         'RADIOLOGY_STAFF',
         'BILLING_STAFF',
+        'OT_STAFF',
+        'HR_STAFF',
         'PATIENT',
       ];
 
@@ -1179,6 +1380,8 @@ class SuperAdminController {
         LAB_TECH: 'Laboratory Technician',
         RADIOLOGY_STAFF: 'Radiology / Imaging Staff',
         BILLING_STAFF: 'Billing & Cashier Staff',
+        OT_STAFF: 'Operation Theatre Staff',
+        HR_STAFF: 'HR Staff',
         PATIENT: 'Patient Portal Account',
       };
 
@@ -1192,6 +1395,8 @@ class SuperAdminController {
         LAB_TECH: 'Specimen processing, diagnostic lab test execution, and laboratory report authorization.',
         RADIOLOGY_STAFF: 'Medical imaging exams (X-Ray, CT, MRI, Ultrasound) and radiology report entry.',
         BILLING_STAFF: 'Patient billing, invoice generation, cashier payment collection, and insurance claims.',
+        OT_STAFF: 'Assists in operation theatre preparation, surgical equipment sterilization, team coordination, and operative tracking.',
+        HR_STAFF: 'Hospital workforce management, staff directory administration, and credentialing.',
         PATIENT: 'Self-service patient portal, appointment booking, prescription history, and lab report access.',
       };
 
@@ -1375,20 +1580,28 @@ class SuperAdminController {
     try {
       let departments = await Department.find().sort({ name: 1 });
 
-      // Seed core departments if empty
+      // Seed core departments if empty or missing
       if (departments.length === 0) {
-        const defaultDepts = [
-          { name: 'Cardiology', code: 'CARD', description: 'Comprehensive heart, cardiovascular, and coronary disease care.', capacity: 35 },
-          { name: 'Neurology', code: 'NEUR', description: 'Diagnosis and treatment of neurological and brain disorders.', capacity: 25 },
-          { name: 'Orthopedics', code: 'ORTH', description: 'Musculoskeletal surgical care, joint replacement, and trauma recovery.', capacity: 40 },
-          { name: 'Pediatrics', code: 'PEDI', description: 'Specialized healthcare and clinical wellness for children.', capacity: 30 },
-          { name: 'Radiology & Imaging', code: 'RADI', description: 'Diagnostic imaging, X-Ray, CT Scan, and MRI evaluations.', capacity: 20 },
-          { name: 'Pathology & Laboratory', code: 'PATH', description: 'Clinical pathology, hematology, and biochemical specimen testing.', capacity: 20 },
-          { name: 'Emergency Medicine', code: 'EMER', description: '24/7 acute emergency triage, trauma, and resuscitation care.', capacity: 50 },
-          { name: 'General Surgery', code: 'SURG', description: 'Laparoscopic, elective, and emergency surgical operations.', capacity: 30 },
-        ];
+        const defaultDepts = STANDARD_DEPARTMENT_TEMPLATES.map((tmpl) => ({ ...tmpl, isActive: true }));
         await Department.insertMany(defaultDepts);
         departments = await Department.find().sort({ name: 1 });
+      } else {
+        const existingCodes = new Set(departments.map((d) => (d.code || '').toUpperCase()));
+        const existingNames = new Set(departments.map((d) => (d.name || '').trim().toLowerCase()));
+        const missingTemplates = STANDARD_DEPARTMENT_TEMPLATES.filter(
+          (tmpl) => !existingCodes.has(tmpl.code.toUpperCase()) && !existingNames.has(tmpl.name.trim().toLowerCase())
+        );
+        if (missingTemplates.length > 0) {
+          try {
+            await Department.insertMany(
+              missingTemplates.map((tmpl) => ({ ...tmpl, isActive: true })),
+              { ordered: false }
+            );
+            departments = await Department.find().sort({ name: 1 });
+          } catch {
+            // ignore duplicate collisions
+          }
+        }
       }
 
       const departmentsWithMetrics = await Promise.all(
@@ -2452,8 +2665,8 @@ class SuperAdminController {
         action: 'HOSPITAL_CREATED',
         module: 'hospital_management',
         resourceId: String(newHospital._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           hospitalId: newHospital._id,
@@ -2473,8 +2686,8 @@ class SuperAdminController {
         action: 'HOSPITAL_ADMIN_CREATED',
         module: 'user_management',
         resourceId: String(newAdmin._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           adminUserId: newAdmin._id,
@@ -3167,8 +3380,8 @@ class SuperAdminController {
         action: 'UPDATE_HOSPITAL',
         module: 'hospital_management',
         resourceId: String(finalHospital._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           hospitalId: finalHospital._id,
@@ -3278,8 +3491,8 @@ class SuperAdminController {
         action: newStatus === 'active' ? 'HOSPITAL_ACTIVATED' : 'HOSPITAL_DEACTIVATED',
         module: 'hospital_management',
         resourceId: String(hospital._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           hospitalId: hospital._id,
@@ -3489,8 +3702,8 @@ class SuperAdminController {
         action: newStatus === 'active' ? 'HOSPITAL_ADMIN_ACTIVATED' : 'HOSPITAL_ADMIN_DEACTIVATED',
         module: 'user_management',
         resourceId: String(admin._id),
-        ipAddress: req.ip || req.connection?.remoteAddress,
-        userAgent: req.headers['user-agent'] || '',
+        ipAddress: req.ip || req.connection?.remoteAddress || '127.0.0.1',
+        userAgent: req.headers ? (req.headers['user-agent'] || '') : '',
         status: 'SUCCESS',
         details: {
           adminUserId: admin._id,

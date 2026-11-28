@@ -15,6 +15,8 @@ export const settingsService = {
 
   // 2. Account Security & Password
   changePassword: (data) => api.put('/auth/change-password', data),
+  getSecurityInfo: () => api.get('/auth/security'),
+  revokeOtherSessions: () => api.post('/auth/revoke-other-sessions'),
 
   // 3. Admin-Only Hospital Settings
   getHospitalSettings: () => superadminService.getHospitalSettings(),

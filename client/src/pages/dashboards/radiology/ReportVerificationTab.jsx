@@ -111,11 +111,7 @@ export default function ReportVerificationTab({ activeReport, _onNavigateTab }) 
           </p>
         </div>
         <div className="lab-header-actions">
-          <button className="lab-btn lab-btn-secondary" onClick={fetchQueue} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {error && (

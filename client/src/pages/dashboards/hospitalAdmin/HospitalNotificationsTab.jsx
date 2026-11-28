@@ -201,22 +201,7 @@ export default function HospitalNotificationsTab({ onNavigateTab }) {
             </button>
           )}
 
-          <button
-            type="button"
-            className="ha-btn ha-btn--secondary ha-btn--sm"
-            onClick={() => fetchNotifications(true)}
-            disabled={loading || refreshing}
-            aria-label="Refresh notification inbox"
-            id="refresh-notifs-btn"
-          >
-            <RotateCcw
-              size={14}
-              className={refreshing ? 'ha-spin' : ''}
-              aria-hidden="true"
-            />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+                  </div>
       </div>
 
       {/* ─── Error State ────────────────────────────────────────── */}

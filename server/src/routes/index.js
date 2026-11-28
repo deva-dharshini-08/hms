@@ -16,6 +16,10 @@ const labRoutes = require('./lab.routes');
 const radiologyRoutes = require('./radiology.routes');
 const hospitalAdminRoutes = require('./hospitalAdmin.routes');
 const doctorRoutes = require('./doctor.routes');
+const nurseRoutes = require('./nurse.routes');
+const billingRoutes = require('./billing.routes');
+const hrRoutes = require('./hr.routes');
+const otRoutes = require('./ot.routes');
 
 // Health Check
 router.get('/health', (req, res) => {
@@ -34,6 +38,7 @@ router.get('/health', (req, res) => {
 router.use('/auth', authRoutes);
 router.use('/patient', patientRoutes);
 router.use('/doctor', doctorRoutes);
+router.use('/nurse', nurseRoutes);
 router.use('/super-admin', superadminRoutes);
 router.use('/superadmin', superadminRoutes);
 router.use('/hospital-admin', hospitalAdminRoutes);
@@ -41,6 +46,9 @@ router.use('/reception', receptionRoutes);
 router.use('/pharmacy', pharmacyRoutes);
 router.use('/lab', labRoutes);
 router.use('/radiology', radiologyRoutes);
+router.use('/billing', billingRoutes);
+router.use('/hr', hrRoutes);
+router.use('/ot', otRoutes);
 
 module.exports = router;
 

@@ -1,0 +1,1122 @@
+/**
+ * Queue & Tokens Management Stylesheet
+ * Hospital Management System (HMS) - Reception & Front Desk
+ * Accent: #0891b2 (Cyan / Teal) & #2563eb (Blue)
+ */
+
+.qtk-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  color: var(--text-primary, #0f172a);
+}
+
+/* ─── 1. Page Header ────────────────────────────────────────────── */
+.qtk-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: #ffffff;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.qtk-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.qtk-header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  background: #ecfeff;
+  color: #0891b2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 9999px;
+  width: fit-content;
+  letter-spacing: 0.5px;
+}
+
+.qtk-page-header h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.qtk-page-header p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.qtk-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* View Mode Tabs */
+.qtk-view-tabs {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.qtk-view-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.qtk-view-tab-btn:hover {
+  color: #0f172a;
+}
+
+.qtk-view-tab-btn.active {
+  background: #ffffff;
+  color: #0891b2;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* ─── 2. 10 KPI Summary Grid ────────────────────────────────────── */
+.qtk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.75rem;
+}
+
+.qtk-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.qtk-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border-color: #cbd5e1;
+}
+
+.qtk-kpi-card.active {
+  border-color: #0891b2;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 1px #0891b2;
+}
+
+.qtk-kpi-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.qtk-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qtk-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.qtk-kpi-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.qtk-kpi-sub {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* KPI Variant Colors */
+.qtk-kpi-card--blue .qtk-kpi-icon { background: #eff6ff; color: #2563eb; }
+.qtk-kpi-card--amber .qtk-kpi-icon { background: #fffbeb; color: #d97706; }
+.qtk-kpi-card--emerald .qtk-kpi-icon { background: #ecfdf5; color: #059669; }
+.qtk-kpi-card--purple .qtk-kpi-icon { background: #faf5ff; color: #9333ea; }
+.qtk-kpi-card--green .qtk-kpi-icon { background: #f0fdf4; color: #16a34a; }
+.qtk-kpi-card--rose .qtk-kpi-icon { background: #fff1f2; color: #e11d48; }
+.qtk-kpi-card--orange .qtk-kpi-icon { background: #fff7ed; color: #ea580c; }
+.qtk-kpi-card--red .qtk-kpi-icon { background: #fef2f2; color: #dc2626; }
+.qtk-kpi-card--cyan .qtk-kpi-icon { background: #ecfeff; color: #0891b2; }
+.qtk-kpi-card--indigo .qtk-kpi-icon { background: #eef2ff; color: #4f46e5; }
+
+/* ─── 3. Hero "NOW SERVING" Showcase Card ───────────────────────── */
+.qtk-hero-card {
+  background: linear-gradient(135deg, #090d16 0%, #111827 50%, #1e293b 100%);
+  color: #ffffff;
+  padding: 1.5rem 1.75rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.qtk-hero-card::before {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(8, 145, 178, 0.25) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.qtk-hero-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.qtk-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(8, 145, 178, 0.25);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #38bdf8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.8rem;
+  border-radius: 9999px;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.75rem;
+}
+
+.qtk-hero-pulse {
+  width: 8px;
+  height: 8px;
+  background-color: #38bdf8;
+  border-radius: 50%;
+  animation: qtk-pulse 1.8s infinite;
+}
+
+@keyframes qtk-pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.qtk-hero-token-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.qtk-hero-token-number {
+  font-size: 3.6rem;
+  font-weight: 900;
+  color: #38bdf8;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+}
+
+.qtk-hero-patient-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.qtk-hero-patient-name {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.qtk-hero-meta {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.qtk-hero-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.qtk-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* ─── 4. Filter Toolbar ─────────────────────────────────────────── */
+.qtk-filter-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.qtk-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.qtk-search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  min-width: 260px;
+  flex: 1;
+  transition: all 0.2s ease;
+}
+
+.qtk-search-box:focus-within {
+  border-color: #0891b2;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+.qtk-search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.85rem;
+  color: #0f172a;
+  width: 100%;
+}
+
+.qtk-filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.qtk-select {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 0.82rem;
+  color: #334155;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qtk-select:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+/* ─── 5. Queue Registry Table ───────────────────────────────────── */
+.qtk-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.qtk-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.qtk-table-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qtk-table-header p {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.qtk-table-wrapper {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.qtk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.qtk-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.qtk-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.qtk-table tr:hover {
+  background: #f8fafc;
+}
+
+.qtk-table tr.serving-row {
+  background: rgba(8, 145, 178, 0.04);
+}
+
+.qtk-table tr.serving-row td:first-child {
+  border-left: 3px solid #0891b2;
+}
+
+/* Badges */
+.qtk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qtk-badge--waiting { background: #fef3c7; color: #b45309; }
+.qtk-badge--serving { background: #cffafe; color: #0e7490; }
+.qtk-badge--consulting { background: #f3e8ff; color: #7e22ce; }
+.qtk-badge--completed { background: #dcfce7; color: #15803d; }
+.qtk-badge--skipped { background: #ffe4e6; color: #be123c; }
+.qtk-badge--hold { background: #ffedd5; color: #c2410c; }
+.qtk-badge--cancelled { background: #f1f5f9; color: #64748b; }
+
+.qtk-badge--emergency {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  animation: qtk-emergency-blink 1.4s infinite;
+}
+
+@keyframes qtk-emergency-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
+.qtk-badge--high { background: #fed7aa; color: #9a3412; }
+.qtk-badge--urgent { background: #fef08a; color: #854d0e; }
+.qtk-badge--normal { background: #f1f5f9; color: #475569; }
+
+/* ─── 6. Action Buttons ─────────────────────────────────────────── */
+.qtk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.qtk-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.qtk-btn--primary {
+  background: #0891b2;
+  color: #ffffff;
+}
+
+.qtk-btn--primary:hover:not(:disabled) {
+  background: #0e7490;
+}
+
+.qtk-btn--secondary {
+  background: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.qtk-btn--secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.qtk-btn--success {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.qtk-btn--success:hover:not(:disabled) {
+  background: #059669;
+}
+
+.qtk-btn--warning {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.qtk-btn--warning:hover:not(:disabled) {
+  background: #d97706;
+}
+
+.qtk-btn--danger {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.qtk-btn--danger:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+.qtk-btn--dark {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.qtk-btn--dark:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.qtk-btn--sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  border-radius: 6px;
+}
+
+.qtk-spin {
+  animation: qtk-spin-anim 1s linear infinite;
+}
+
+@keyframes qtk-spin-anim {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ─── 7. Department Queues Grid ─────────────────────────────────── */
+.qtk-dept-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.qtk-dept-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.qtk-dept-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.qtk-dept-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qtk-dept-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  background: #f8fafc;
+  padding: 0.75rem;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.qtk-dept-stat-val {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.qtk-dept-stat-lbl {
+  font-size: 0.7rem;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.qtk-dept-now-serving {
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+/* ─── 8. Doctor Queues Grid ─────────────────────────────────────── */
+.qtk-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.qtk-doc-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.qtk-doc-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.qtk-doc-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  color: #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.qtk-doc-info h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qtk-doc-info p {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.qtk-doc-queue-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.85rem;
+  background: #f8fafc;
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+
+/* ─── 9. Analytics & Reports View ───────────────────────────────── */
+.qtk-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+.qtk-chart-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.qtk-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.qtk-chart-header h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qtk-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.qtk-progress-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.qtk-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.qtk-progress-bar-bg {
+  width: 100%;
+  height: 8px;
+  background: #f1f5f9;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.qtk-progress-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.4s ease;
+}
+
+/* ─── 10. Public Display TV Mode Modal ──────────────────────────── */
+.qtk-tv-overlay {
+  position: fixed;
+  inset: 0;
+  background: #030712;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-y: auto;
+}
+
+.qtk-tv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 2.5rem;
+  background: #0b0f19;
+  border-bottom: 2px solid #1f2937;
+}
+
+.qtk-tv-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.qtk-tv-logo {
+  width: 44px;
+  height: 44px;
+  background: #0891b2;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1.4rem;
+  color: #ffffff;
+}
+
+.qtk-tv-title h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.qtk-tv-title p {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: #9ca3af;
+}
+
+.qtk-tv-clock {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 1px;
+}
+
+.qtk-tv-content {
+  flex: 1;
+  padding: 2rem 2.5rem;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 2rem;
+}
+
+@media (max-width: 900px) {
+  .qtk-tv-content {
+    grid-template-columns: 1fr;
+  }
+}
+
+.qtk-tv-serving-panel {
+  background: #111827;
+  border: 2px solid #1e293b;
+  border-radius: 20px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  box-shadow: 0 0 50px rgba(8, 145, 178, 0.15);
+}
+
+.qtk-tv-serving-label {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.qtk-tv-huge-token {
+  font-size: 5.5rem;
+  font-weight: 950;
+  color: #38bdf8;
+  line-height: 1;
+  margin: 0.5rem 0 1.5rem;
+  text-shadow: 0 0 30px rgba(56, 189, 248, 0.5);
+  letter-spacing: 2px;
+}
+
+.qtk-tv-destination {
+  background: #1f2937;
+  border-radius: 12px;
+  padding: 1rem 2rem;
+  width: 100%;
+  max-width: 450px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+}
+
+.qtk-tv-dest-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.qtk-tv-dest-lbl {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.qtk-tv-dest-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.qtk-tv-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.qtk-tv-recent-box {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+}
+
+.qtk-tv-box-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #e5e7eb;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.qtk-tv-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.qtk-tv-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1f2937;
+  padding: 0.65rem 1rem;
+  border-radius: 8px;
+}
+
+.qtk-tv-recent-token {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.qtk-tv-recent-room {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+/* ─── 11. Modal Overlays ────────────────────────────────────────── */
+.qtk-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.qtk-modal-card {
+  background: #ffffff;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  animation: qtk-modal-scale 0.18s ease-out;
+}
+
+@keyframes qtk-modal-scale {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.qtk-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem 1.4rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.qtk-modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qtk-modal-close {
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+.qtk-modal-close:hover {
+  color: #0f172a;
+}
+
+.qtk-modal-body {
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.qtk-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.4rem;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.qtk-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.qtk-form-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.qtk-form-input,
+.qtk-form-select,
+.qtk-form-textarea {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: #0f172a;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.qtk-form-input:focus,
+.qtk-form-select:focus,
+.qtk-form-textarea:focus {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.15);
+}
+
+.qtk-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* ─── 12. Token Slip Print Component ────────────────────────────── */
+.qtk-token-slip {
+  background: #ffffff;
+  border: 2px dashed #94a3b8;
+  border-radius: 12px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  font-family: monospace;
+  color: #0f172a;
+  text-align: center;
+}
+
+.qtk-slip-header {
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.qtk-slip-token-number {
+  font-size: 2.8rem;
+  font-weight: 900;
+  color: #0891b2;
+  margin: 0.5rem 0;
+  letter-spacing: 2px;
+}
+
+.qtk-slip-details {
+  text-align: left;
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  background: #f8fafc;
+  padding: 0.75rem;
+  border-radius: 6px;
+}
+
+.qtk-slip-barcode {
+  letter-spacing: 5px;
+  font-size: 1.1rem;
+  font-weight: 900;
+  margin-top: 0.5rem;
+  color: #475569;
+}
+

@@ -20,14 +20,13 @@ import { useAuth } from '../../context/useAuth';
 // Clinical Tab Subcomponents
 import NurseOverviewTab from './nurse/NurseOverviewTab';
 import NursePatientsTab from './nurse/NursePatientsTab';
-import NurseVitalsTab from './nurse/NurseVitalsTab';
-import NurseNotesTab from './nurse/NurseNotesTab';
+import NurseVitalsMonitoringTab from './nurse/NurseVitalsMonitoringTab';
+import NurseNotesTasksTab from './nurse/NurseNotesTasksTab';
 import NurseMedicationsTab from './nurse/NurseMedicationsTab';
 import NurseDoctorInstructionsTab from './nurse/NurseDoctorInstructionsTab';
-import NurseCareTasksTab from './nurse/NurseCareTasksTab';
 import NurseHandoverTab from './nurse/NurseHandoverTab';
 import NurseAlertsTab from './nurse/NurseAlertsTab';
-import NurseMonitoringTab from './nurse/NurseMonitoringTab';
+import NurseSettingsTab from './nurse/NurseSettingsTab';
 
 export default function NurseDashboard() {
   const { user } = useAuth();
@@ -55,28 +54,31 @@ export default function NurseDashboard() {
             return <NursePatientsTab onNavigateTab={handleNavigateTab} />;
 
           case 'vitals':
-            return <NurseVitalsTab />;
+            return <NurseVitalsMonitoringTab initialSubTab="vitals" />;
 
-          case 'notes':
-            return <NurseNotesTab />;
+          case 'monitoring':
+            return <NurseVitalsMonitoringTab initialSubTab="monitoring" />;
 
           case 'medications':
             return <NurseMedicationsTab />;
 
-          case 'instructions':
-            return <NurseDoctorInstructionsTab />;
+          case 'notes':
+            return <NurseNotesTasksTab initialSubTab="notes" />;
 
           case 'tasks':
-            return <NurseCareTasksTab />;
+            return <NurseNotesTasksTab initialSubTab="tasks" />;
+
+          case 'instructions':
+            return <NurseDoctorInstructionsTab onNavigateTab={handleNavigateTab} />;
 
           case 'handover':
-            return <NurseHandoverTab user={user} />;
+            return <NurseHandoverTab user={user} onNavigateTab={handleNavigateTab} />;
 
           case 'alerts':
-            return <NurseAlertsTab />;
+            return <NurseAlertsTab user={user} onNavigateTab={handleNavigateTab} />;
 
-          case 'monitoring':
-            return <NurseMonitoringTab />;
+          case 'settings':
+            return <NurseSettingsTab onNavigateTab={handleNavigateTab} />;
 
           default:
             return (

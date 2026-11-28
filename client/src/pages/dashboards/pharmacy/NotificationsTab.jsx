@@ -137,16 +137,7 @@ export default function NotificationsTab({ onNavigateTab: _onNavigateTab }) {
             <Check size={16} />
             <span>Mark All as Read</span>
           </button>
-          <button
-            type="button"
-            className="pharm-btn pharm-btn--secondary"
-            onClick={loadNotifications}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'rec-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {/* ── Error Alert ── */}

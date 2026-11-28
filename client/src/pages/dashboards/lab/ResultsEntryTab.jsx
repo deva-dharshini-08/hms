@@ -8,7 +8,7 @@
  * - Forwarding to clinical verification workstation
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FileText,
   CheckCircle2,
@@ -18,14 +18,91 @@ import {
   Trash2,
   X,
   ShieldAlert,
+  User,
+  FlaskConical,
+  Clock,
+  Send,
 } from 'lucide-react';
 import { labService } from '../../../services/lab.service';
 
+/**
+ * Pure helper to build initial parameter rows for an investigation
+ * from previously entered results or the standardized catalog definition.
+ */
+function buildParametersForTest(test, catalogList = []) {
+  if (!test) return [];
+
+  // 1. If test already has entered/drafted results, map those
+  if (Array.isArray(test.results) && test.results.length > 0) {
+    return test.results.map((r) => ({
+      parameter: r.parameter || '',
+      result: r.result != null ? String(r.result) : '',
+      unit: r.unit || '',
+      referenceRange: r.referenceRange || '',
+      flag: r.flag || 'Normal',
+      method: r.method || '',
+      minValue: r.minValue != null ? r.minValue : null,
+      maxValue: r.maxValue != null ? r.maxValue : null,
+      criticalLow: r.criticalLow != null ? r.criticalLow : null,
+      criticalHigh: r.criticalHigh != null ? r.criticalHigh : null,
+    }));
+  }
+
+  // 2. Try finding matching test definition in catalog to prefill parameters
+  const matchedCatalog = catalogList.find((c) => {
+    if (test.testCode && c.testCode && c.testCode.toUpperCase() === test.testCode.toUpperCase()) {
+      return true;
+    }
+    if (test.testName && c.testName && c.testName.toLowerCase() === test.testName.toLowerCase()) {
+      return true;
+    }
+    return false;
+  });
+
+  if (matchedCatalog && Array.isArray(matchedCatalog.parameters) && matchedCatalog.parameters.length > 0) {
+    return matchedCatalog.parameters.map((p) => {
+      let refRange = p.referenceRange || '';
+      if (!refRange && (p.minValue != null || p.maxValue != null)) {
+        refRange = `${p.minValue != null ? p.minValue : ''} - ${p.maxValue != null ? p.maxValue : ''}`.trim();
+      }
+      return {
+        parameter: p.name || 'Parameter',
+        result: '',
+        unit: p.unit || '',
+        referenceRange: refRange,
+        flag: 'Normal',
+        method: '',
+        minValue: p.minValue != null ? p.minValue : null,
+        maxValue: p.maxValue != null ? p.maxValue : null,
+        criticalLow: p.criticalLow != null ? p.criticalLow : null,
+        criticalHigh: p.criticalHigh != null ? p.criticalHigh : null,
+      };
+    });
+  }
+
+  // 3. Fallback: single default parameter row
+  return [
+    {
+      parameter: test.testName || 'Primary Assay',
+      result: '',
+      unit: '',
+      referenceRange: '',
+      flag: 'Normal',
+      method: '',
+      minValue: null,
+      maxValue: null,
+      criticalLow: null,
+      criticalHigh: null,
+    },
+  ];
+}
+
 export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
   const [pendingTests, setPendingTests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState(null);
   const [catalogTests, setCatalogTests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
   // Active investigation selected for results entry
   const [selectedTest, setSelectedTest] = useState(activeTest || null);
@@ -36,111 +113,165 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
   const [technicianNotes, setTechnicianNotes] = useState('');
   const [hasCriticalFlag, setHasCriticalFlag] = useState(false);
 
+  // Concurrency and lifecycle guards
+  const isMountedRef = useRef(true);
+  const isFetchingRef = useRef(false);
+  const catalogRef = useRef([]);
+
   const checkCriticalState = (paramsList) => {
     const critical = paramsList.some((p) => p.flag === 'Critical');
     setHasCriticalFlag(critical);
   };
 
-  const loadTestForEntry = useCallback((test, catalogList = catalogTests) => {
-    setSelectedTest(test);
-    setTechnicianNotes(test.technicianNotes || '');
-
-    // If test already has entered results, load them
-    if (test.results && test.results.length > 0) {
-      setParameters(
-        test.results.map((r) => ({
-          parameter: r.parameter,
-          result: r.result,
-          unit: r.unit || '',
-          referenceRange: r.referenceRange || '',
-          flag: r.flag || 'Normal',
-          method: r.method || '',
-        }))
-      );
-      checkCriticalState(test.results);
+  /**
+   * Applies selection of a test and populates the entry form.
+   * Completely decoupled from the fetch cycle using stable catalog reference.
+   */
+  const selectTest = useCallback((test, catalogOverride = null) => {
+    if (!test) {
+      setSelectedTest(null);
+      setParameters([]);
+      setTechnicianNotes('');
+      setHasCriticalFlag(false);
       return;
     }
 
-    // Try finding matching test definition in catalog to prefill parameters
-    const matchedCatalog = catalogList.find(
-      (c) => c.testCode === test.testCode || c.testName.toLowerCase() === test.testName.toLowerCase()
-    );
+    const catalogs = catalogOverride || catalogRef.current;
+    setSelectedTest(test);
+    setTechnicianNotes(test.technicianNotes || '');
 
-    if (matchedCatalog && matchedCatalog.parameters?.length > 0) {
-      setParameters(
-        matchedCatalog.parameters.map((p) => ({
-          parameter: p.name,
-          result: '',
-          unit: p.unit || '',
-          referenceRange: p.referenceRange || '',
-          flag: 'Normal',
-          method: '',
-        }))
-      );
-    } else {
-      // Default initial parameter row
-      setParameters([
-        { parameter: test.testName || 'Primary Assay', result: '', unit: '', referenceRange: '', flag: 'Normal', method: '' },
-      ]);
-    }
-    setHasCriticalFlag(false);
-  }, [catalogTests]);
+    const initialParams = buildParametersForTest(test, catalogs);
+    setParameters(initialParams);
+    checkCriticalState(initialParams);
+  }, []);
 
-  useEffect(() => {
-    if (activeTest) {
-      loadTestForEntry(activeTest);
-    }
-  }, [activeTest, loadTestForEntry]);
-
-  const fetchPendingResults = useCallback(() => {
+  /**
+   * Fetches the pending results queue and the test catalog in parallel.
+   * Guaranteed to terminate loading and immune to dependency loop triggers.
+   */
+  const fetchPendingResults = useCallback(async (isManualRefresh = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     setLoading(true);
-    Promise.all([
-      labService.getResultsPending(),
-      labService.getTests(),
-    ])
-      .then(([resPending, resCatalog]) => {
-        const tests = resPending.data || [];
-        const catalog = resCatalog.data || [];
-        setPendingTests(tests);
-        setCatalogTests(catalog);
-        setSelectedTest((current) => {
-          if (!current && tests.length > 0) {
-            loadTestForEntry(tests[0], catalog);
-            return tests[0];
-          }
-          return current;
-        });
-      })
-      .catch((err) => {
-        console.error('Failed to load pending results:', err);
-        setFeedback({ type: 'error', message: 'Unable to load results entry queue.' });
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [loadTestForEntry]);
+    setFetchError(null);
 
+    try {
+      const [resPending, resCatalog] = await Promise.all([
+        labService.getResultsPending(),
+        labService.getTests(),
+      ]);
+
+      if (!isMountedRef.current) return;
+
+      const rawPending = resPending?.data ?? resPending;
+      const tests = Array.isArray(rawPending) ? rawPending : [];
+
+      const rawCatalog = resCatalog?.data ?? resCatalog;
+      const catalog = Array.isArray(rawCatalog) ? rawCatalog : [];
+
+      catalogRef.current = catalog;
+      setCatalogTests(catalog);
+      setPendingTests(tests);
+
+      // Determine appropriate selection
+      setSelectedTest((prevSelected) => {
+        let candidate = null;
+
+        if (activeTest) {
+          candidate = tests.find((t) => t._id === activeTest._id || t.requestId === activeTest.requestId) || activeTest;
+        } else if (prevSelected) {
+          candidate = tests.find((t) => t._id === prevSelected._id) || (tests.length > 0 ? tests[0] : null);
+        } else if (tests.length > 0) {
+          candidate = tests[0];
+        }
+
+        // Schedule form state initialization cleanly outside updater
+        if (candidate) {
+          setTimeout(() => {
+            if (isMountedRef.current) {
+              selectTest(candidate, catalog);
+            }
+          }, 0);
+        }
+
+        return candidate;
+      });
+
+      if (isManualRefresh) {
+        setFeedback({
+          type: 'success',
+          message: `Queue refreshed (${tests.length} pending record${tests.length === 1 ? '' : 's'}).`,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load pending results:', err);
+      if (isMountedRef.current) {
+        const errorMsg =
+          err?.response?.data?.message ||
+          err?.message ||
+          'Unable to load results entry queue. Please check server connectivity.';
+        setFetchError(errorMsg);
+        setFeedback({ type: 'error', message: errorMsg });
+      }
+    } finally {
+      isFetchingRef.current = false;
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [activeTest, selectTest]);
+
+  // Initial load on mount
   useEffect(() => {
+    isMountedRef.current = true;
     fetchPendingResults();
+
+    return () => {
+      isMountedRef.current = false;
+    };
   }, [fetchPendingResults]);
 
+  // Handle activeTest prop changes from parent tabs
+  useEffect(() => {
+    if (activeTest) {
+      selectTest(activeTest);
+    }
+  }, [activeTest, selectTest]);
 
   const handleParamChange = (index, field, val) => {
     const updated = [...parameters];
-    updated[index][field] = val;
+    updated[index] = { ...updated[index], [field]: val };
 
-    // Real-time Flag auto-detection if numeric and referenceRange is formatted as "min - max"
-    if (field === 'result' && updated[index].referenceRange) {
-      const match = updated[index].referenceRange.match(/([0-9.]+)\s*-\s*([0-9.]+)/);
+    // Real-time flag auto-detection if numeric result
+    if (field === 'result') {
       const numVal = parseFloat(val);
-      if (match && !isNaN(numVal)) {
-        const min = parseFloat(match[1]);
-        const max = parseFloat(match[2]);
-        if (numVal < min) {
-          updated[index].flag = numVal < min * 0.5 ? 'Critical' : 'Low';
-        } else if (numVal > max) {
-          updated[index].flag = numVal > max * 1.8 ? 'Critical' : 'High';
-        } else {
+      const paramDef = updated[index];
+
+      if (!isNaN(numVal)) {
+        let min = paramDef.minValue != null ? paramDef.minValue : null;
+        let max = paramDef.maxValue != null ? paramDef.maxValue : null;
+
+        // Parse min-max range string if min/max not explicitly provided
+        if (min == null && max == null && paramDef.referenceRange) {
+          const match = paramDef.referenceRange.match(/([0-9.]+)\s*-\s*([0-9.]+)/);
+          if (match) {
+            min = parseFloat(match[1]);
+            max = parseFloat(match[2]);
+          }
+        }
+
+        const critLow = paramDef.criticalLow != null ? paramDef.criticalLow : (min != null ? min * 0.5 : null);
+        const critHigh = paramDef.criticalHigh != null ? paramDef.criticalHigh : (max != null ? max * 1.8 : null);
+
+        if (critLow != null && numVal <= critLow) {
+          updated[index].flag = 'Critical';
+        } else if (critHigh != null && numVal >= critHigh) {
+          updated[index].flag = 'Critical';
+        } else if (min != null && numVal < min) {
+          updated[index].flag = 'Low';
+        } else if (max != null && numVal > max) {
+          updated[index].flag = 'High';
+        } else if (min != null || max != null) {
           updated[index].flag = 'Normal';
         }
       }
@@ -153,7 +284,18 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
   const handleAddParam = () => {
     const updated = [
       ...parameters,
-      { parameter: '', result: '', unit: '', referenceRange: '', flag: 'Normal', method: '' },
+      {
+        parameter: '',
+        result: '',
+        unit: '',
+        referenceRange: '',
+        flag: 'Normal',
+        method: '',
+        minValue: null,
+        maxValue: null,
+        criticalLow: null,
+        criticalHigh: null,
+      },
     ];
     setParameters(updated);
   };
@@ -169,7 +311,7 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
     if (!selectedTest) return;
 
     // Validate parameters
-    const validParams = parameters.filter((p) => p.parameter.trim() && p.result.trim());
+    const validParams = parameters.filter((p) => p.parameter && p.parameter.trim() && p.result && p.result.trim());
     if (validParams.length === 0) {
       setFeedback({ type: 'error', message: 'Please enter at least one complete parameter result.' });
       return;
@@ -188,14 +330,18 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
         message: res.message || 'Results successfully recorded and forwarded to Verification.',
       });
 
-      fetchPendingResults();
-      // Forward to verification tab
-      onNavigateTab('verification', res.data);
+      // Refresh queue after successful submission
+      fetchPendingResults(false);
+
+      // Forward to verification tab if caller callback is provided
+      if (typeof onNavigateTab === 'function') {
+        onNavigateTab('verification', res.data);
+      }
     } catch (err) {
       console.error('Results entry error:', err);
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Failed to record test results.',
+        message: err.response?.data?.message || err.message || 'Failed to record test results.',
       });
     } finally {
       setActionLoading(false);
@@ -217,16 +363,7 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
           </p>
         </div>
         <div className="lab-header-actions">
-          <button
-            type="button"
-            className="lab-btn lab-btn--secondary"
-            onClick={fetchPendingResults}
-            disabled={loading}
-          >
-            <RefreshCw size={15} className={loading ? 'lab-spin' : ''} />
-            <span>Refresh Queue</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {feedback && (
@@ -257,36 +394,77 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
 
           <div className="lab-card__body lab-card__body--flush">
             {loading ? (
-              <div className="lab-loading-block">
+              <div className="lab-loading-block" style={{ padding: '2.5rem 1rem' }}>
                 <div className="lab-spinner" />
                 <span>Loading queue...</span>
+              </div>
+            ) : fetchError ? (
+              <div className="lab-empty-state" style={{ padding: '2rem 1rem' }}>
+                <AlertTriangle size={32} style={{ color: '#ef4444', marginBottom: '0.5rem' }} />
+                <p className="lab-empty-title" style={{ color: '#991b1b' }}>Failed to Load Queue</p>
+                <p className="lab-empty-desc" style={{ color: '#64748b' }}>{fetchError}</p>
+                <button
+                  type="button"
+                  className="lab-btn lab-btn--sm lab-btn--secondary"
+                  onClick={() => fetchPendingResults(true)}
+                  style={{ marginTop: '0.75rem' }}
+                >
+                  <RefreshCw size={13} />
+                  <span>Retry</span>
+                </button>
               </div>
             ) : pendingTests.length === 0 ? (
               <div className="lab-empty-state" style={{ padding: '2rem 1rem' }}>
                 <CheckCircle2 size={32} className="lab-empty-icon lab-color-green" />
                 <p className="lab-empty-title">No Pending Results</p>
-                <p className="lab-empty-desc">All processed specimens have results entered.</p>
+                <p className="lab-empty-desc">No pending results available.</p>
               </div>
             ) : (
               <div className="lab-queue-list">
                 {pendingTests.map((t) => {
                   const isSelected = selectedTest?._id === t._id;
+                  const patientFullName = t.patient
+                    ? `${t.patient.firstName || ''} ${t.patient.lastName || ''}`.trim()
+                    : 'Direct Patient';
+                  const patientIdentifier =
+                    t.patient?.patientId ||
+                    (t.patient?._id ? String(t.patient._id).slice(-6) : 'N/A');
+
                   return (
                     <div
                       key={t._id}
                       className={`lab-queue-item ${isSelected ? 'lab-queue-item--active' : ''}`}
-                      onClick={() => loadTestForEntry(t)}
+                      onClick={() => selectTest(t)}
                     >
                       <div className="lab-queue-item__top">
-                        <span className="lab-code-chip">{t.requestId}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <span className="lab-code-chip">{t.requestId || 'REQ'}</span>
+                          <span className="lab-sub-text" style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px' }}>
+                            {t.sampleId || 'Specimen Pending'}
+                          </span>
+                        </div>
                         <span className={`lab-priority-pill lab-priority-pill--${(t.priority || 'Routine').toLowerCase()}`}>
                           {t.priority || 'Routine'}
                         </span>
                       </div>
+
                       <div className="lab-queue-item__name">{t.testName}</div>
-                      <div className="lab-queue-item__meta">
-                        <span>{t.patient ? `${t.patient.firstName} ${t.patient.lastName}` : 'Walk-in'}</span>
-                        <span className="lab-sub-text">{t.sampleId || 'Specimen'}</span>
+
+                      <div className="lab-queue-item__meta" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: '0.78rem' }}>
+                          <span style={{ fontWeight: 600, color: '#334155' }}>{patientFullName}</span>
+                          <span className="lab-sub-text" style={{ fontSize: '0.72rem' }}>ID: {patientIdentifier}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+                          <span className="lab-status-badge lab-status-badge--blue" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
+                            {t.status || 'Result Pending'}
+                          </span>
+                          {t.specimenType && (
+                            <span className="lab-sub-text" style={{ fontSize: '0.7rem' }}>
+                              {t.specimenType}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -306,13 +484,22 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
                   <h2 className="lab-card__title" style={{ fontSize: '1.25rem' }}>
                     {selectedTest.testName}
                   </h2>
-                  <div className="lab-card__subtext" style={{ marginTop: '0.25rem' }}>
-                    <strong>Patient:</strong>{' '}
-                    {selectedTest.patient
-                      ? `${selectedTest.patient.firstName} ${selectedTest.patient.lastName}`
-                      : 'Direct Patient'}{' '}
-                    | <strong>Sample ID:</strong> {selectedTest.sampleId || 'N/A'} |{' '}
-                    <strong>Priority:</strong> {selectedTest.priority || 'Routine'}
+                  <div className="lab-card__subtext" style={{ marginTop: '0.35rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                    <span>
+                      <strong>Patient:</strong>{' '}
+                      {selectedTest.patient
+                        ? `${selectedTest.patient.firstName || ''} ${selectedTest.patient.lastName || ''}`.trim()
+                        : 'Direct Patient'}{' '}
+                      ({selectedTest.patient?.patientId || (selectedTest.patient?._id ? String(selectedTest.patient._id).slice(-6) : 'N/A')})
+                    </span>
+                    <span>|</span>
+                    <span><strong>Request ID:</strong> {selectedTest.requestId || 'N/A'}</span>
+                    <span>|</span>
+                    <span><strong>Sample ID:</strong> {selectedTest.sampleId || 'N/A'}</span>
+                    <span>|</span>
+                    <span><strong>Priority:</strong> {selectedTest.priority || 'Routine'}</span>
+                    <span>|</span>
+                    <span><strong>Status:</strong> {selectedTest.status || 'Processing Completed'}</span>
                   </div>
                 </div>
               </div>
@@ -402,6 +589,7 @@ export default function ResultsEntryTab({ activeTest, onNavigateTab }) {
                                 type="button"
                                 className="lab-action-btn lab-action-btn--danger"
                                 onClick={() => handleRemoveParam(idx)}
+                                title="Remove parameter row"
                               >
                                 <Trash2 size={14} />
                               </button>

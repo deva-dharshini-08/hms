@@ -5,7 +5,20 @@
  * Fails fast on startup if required variables are missing.
  */
 
-require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+
+// Attempt to load .env from current directory, or fallback to server/.env relative to this file
+const localEnvPath = path.resolve(process.cwd(), '.env');
+const serverEnvPath = path.resolve(__dirname, '../../.env');
+
+if (fs.existsSync(localEnvPath)) {
+  require('dotenv').config({ path: localEnvPath });
+} else if (fs.existsSync(serverEnvPath)) {
+  require('dotenv').config({ path: serverEnvPath });
+} else {
+  require('dotenv').config();
+}
 
 const requiredVars = [
   'MONGODB_URI',

@@ -44,6 +44,14 @@ const systemPermissions = [
   { name: 'billing:read', displayName: 'View Invoices', module: 'billing', description: 'View patient invoices and payment status' },
   { name: 'billing:create', displayName: 'Create Invoice', module: 'billing', description: 'Generate bills and accept payments' },
 
+  // Operation Theatre & Surgical
+  { name: 'ot:read', displayName: 'View OT Schedules', module: 'ot', description: 'View operation theatre schedules and surgical bookings' },
+  { name: 'ot:write', displayName: 'Manage OT Rooms', module: 'ot', description: 'Update theatre status, checklist, and recovery records' },
+  { name: 'surgeries:read', displayName: 'View Surgeries', module: 'ot', description: 'View scheduled surgeries and surgical roster' },
+  { name: 'surgeries:write', displayName: 'Update Surgeries', module: 'ot', description: 'Update surgical notes and operative details' },
+  { name: 'theatres:read', displayName: 'View Theatres', module: 'ot', description: 'Inspect operating room availability and equipment' },
+  { name: 'theatres:write', displayName: 'Manage Theatres', module: 'ot', description: 'Prepare and sterilize operating theatre suites' },
+
   // Admin & System
   { name: 'admin:users', displayName: 'Manage Users', module: 'admin', description: 'Create, update, and manage system users' },
   { name: 'admin:roles', displayName: 'Manage Roles', module: 'admin', description: 'Configure roles and permission matrices' },
@@ -158,6 +166,34 @@ const systemRoles = [
       'patients:read',
       'billing:read',
       'billing:create',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'OT_STAFF',
+    displayName: 'Operation Theatre Staff',
+    description: 'Assists in operation theatre preparation, surgical equipment sterilization, team coordination, and operative tracking.',
+    permissions: [
+      'ot:read',
+      'ot:write',
+      'surgeries:read',
+      'surgeries:write',
+      'theatres:read',
+      'theatres:write',
+      'patients:read',
+      'appointments:read',
+    ],
+    isSystemRole: true,
+  },
+  {
+    name: 'HR_STAFF',
+    displayName: 'HR Staff',
+    description: 'Hospital workforce management, staff directory administration, and credentialing.',
+    permissions: [
+      'hr:read',
+      'staff:manage',
+      'shifts:manage',
+      'users:read',
     ],
     isSystemRole: true,
   },

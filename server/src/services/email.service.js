@@ -211,6 +211,86 @@ Hospital Management System`;
     console.log('   Temporary Password:  [DISPATCHED SECURELY - MASKED IN LOGS]');
     console.log('═'.repeat(68) + '\n');
   }
+
+  /**
+   * Send Follow-up Appointment Reminder / Alert Email
+   */
+  async sendFollowUpReminderEmail({
+    to,
+    patientName = 'Patient',
+    doctorName = 'Attending Physician',
+    department = 'General Medicine',
+    followUpDate,
+    followUpTime = '10:00 AM',
+    reason = 'Routine Follow-up',
+    instructions = '',
+    isOverdue = false,
+  }) {
+    if (!to) return { success: false, reason: 'No recipient email address' };
+
+    const dateStr = followUpDate ? new Date(followUpDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : 'Scheduled Date';
+    const subject = isOverdue
+      ? `Important: Overdue Clinical Follow-up with Dr. ${doctorName}`
+      : `Reminder: Upcoming Follow-up Appointment on ${dateStr}`;
+    const fromSender = env.smtpFrom || 'Hospital Management System <no-reply@hms.org>';
+
+    const text = `Dear ${patientName},
+
+This is an ${isOverdue ? 'URGENT REMINDER' : 'automated reminder'} regarding your clinical follow-up appointment with Dr. ${doctorName} (${department}).
+
+* Scheduled Date: ${dateStr}
+* Time: ${followUpTime}
+* Reason: ${reason}
+${instructions ? `* Doctor's Instructions: ${instructions}\n` : ''}
+${isOverdue ? 'Our records show this appointment is overdue. Please contact our reception desk to attend or reschedule.\n' : 'Please arrive 10 minutes prior to your scheduled time.\n'}
+
+Warm regards,
+Hospital Clinical Care Team`;
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <div style="background: ${isOverdue ? '#dc2626' : '#0891b2'}; padding: 15px; border-radius: 6px; color: #ffffff; text-align: center;">
+          <h2 style="margin: 0; font-size: 1.25rem;">${isOverdue ? 'Overdue Clinical Follow-up' : 'Upcoming Follow-up Reminder'}</h2>
+        </div>
+        <div style="padding: 20px 0; color: #0f172a; line-height: 1.6;">
+          <p>Dear <strong>${patientName}</strong>,</p>
+          <p>This is a reminder regarding your scheduled clinical follow-up with <strong>Dr. ${doctorName}</strong> (${department}).</p>
+          <div style="background: #f8fafc; border-left: 4px solid ${isOverdue ? '#dc2626' : '#0891b2'}; padding: 12px 16px; margin: 15px 0;">
+            <p style="margin: 4px 0;"><strong>Date:</strong> ${dateStr}</p>
+            <p style="margin: 4px 0;"><strong>Time:</strong> ${followUpTime}</p>
+            <p style="margin: 4px 0;"><strong>Reason:</strong> ${reason}</p>
+            ${instructions ? `<p style="margin: 4px 0;"><strong>Instructions:</strong> ${instructions}</p>` : ''}
+          </div>
+          ${isOverdue
+            ? '<p style="color: #b91c1c; font-weight: bold;">Our records show this appointment is overdue. Please contact the clinic as soon as possible to review your health plan.</p>'
+            : '<p>Please arrive 10 minutes prior to your scheduled consultation.</p>'}
+        </div>
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 0.8rem; color: #64748b; text-align: center;">
+          Hospital Management System • Clinical Care Notifications
+        </div>
+      </div>
+    `;
+
+    if (this.transporter) {
+      try {
+        const info = await this.transporter.sendMail({
+          from: fromSender,
+          to,
+          subject,
+          text,
+          html,
+        });
+        logger.info(`✅ Follow-up reminder email sent to ${to} (MessageId: ${info.messageId})`);
+        return { success: true, messageId: info.messageId };
+      } catch (err) {
+        logger.error(`❌ Failed to send follow-up reminder email to ${to}: ${err.message}`);
+        return { success: false, error: err.message };
+      }
+    } else {
+      logger.info(`📧 [SIMULATED EMAIL] Follow-up reminder to ${to}: ${subject}`);
+      return { success: true, simulated: true };
+    }
+  }
 }
 
 module.exports = new EmailService();

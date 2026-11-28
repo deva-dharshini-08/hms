@@ -17,7 +17,6 @@ import { radiologyService } from '../services/radiology.service';
 import { hospitalAdminService } from '../services/hospitalAdmin.service';
 import { superadminService } from '../services/superadmin.service';
 import { doctorService } from '../services/doctor.service';
-import { useTheme } from '../context/useTheme';
 
 import {
   LayoutDashboard,
@@ -28,8 +27,6 @@ import {
   User,
   Bell,
   Settings,
-  Sun,
-  Moon,
   Pill,
   Package,
   AlertTriangle,
@@ -72,7 +69,6 @@ function getNotificationIcon(cat) {
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
-  const { effectiveTheme, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -84,11 +80,7 @@ export default function DashboardLayout() {
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const notifRef = useRef(null);
 
-  const handleToggleTheme = () => {
-    setTheme(effectiveTheme === 'dark' ? 'light' : 'dark');
-  };
-
-  const roleKey = normalizeRoleKey(user?.role);
+  const roleKey = normalizeRoleKey(user);
   const currentRoleNav = ROLE_NAVIGATION[roleKey] || ROLE_NAVIGATION.patient;
 
   const searchParams = new URLSearchParams(location.search);
@@ -349,15 +341,17 @@ export default function DashboardLayout() {
       }
     } else if (roleKey === 'radiology_staff') {
       if (cat.includes('critical') || cat.includes('abnormal')) {
-        navigate(`${currentRoleNav.basePath}?tab=critical`);
+        navigate(`${currentRoleNav.basePath}?tab=reports-verification&subtab=critical`);
       } else if (cat.includes('schedul')) {
         navigate(`${currentRoleNav.basePath}?tab=scheduling`);
-      } else if (cat.includes('queue') || cat.includes('order') || cat.includes('request')) {
-        navigate(`${currentRoleNav.basePath}?tab=queue`);
-      } else if (cat.includes('verif')) {
-        navigate(`${currentRoleNav.basePath}?tab=verification`);
-      } else if (cat.includes('report')) {
-        navigate(`${currentRoleNav.basePath}?tab=reports`);
+      } else if (cat.includes('queue') || cat.includes('study') || cat.includes('acqui')) {
+        navigate(`${currentRoleNav.basePath}?tab=study-tracking`);
+      } else if (cat.includes('verif') || cat.includes('report')) {
+        navigate(`${currentRoleNav.basePath}?tab=reports-verification`);
+      } else if (cat.includes('bill') || cat.includes('invoice') || cat.includes('payment')) {
+        navigate(`${currentRoleNav.basePath}?tab=billing-reports`);
+      } else if (cat.includes('request') || cat.includes('order')) {
+        navigate(`${currentRoleNav.basePath}?tab=requests`);
       } else if (item.targetTab) {
         navigate(`${currentRoleNav.basePath}?tab=${item.targetTab}`);
       }
@@ -519,7 +513,7 @@ export default function DashboardLayout() {
 
   const closeSidebar = () => setSidebarOpen(false);
 
-  const isInternalSettings = roleKey === 'super_admin';
+  const isInternalSettings = false;
 
   // Active navigation item details for breadcrumbs
   const activeNavItem = (location.pathname === '/dashboard/settings' && !isInternalSettings)
@@ -716,22 +710,27 @@ export default function DashboardLayout() {
 
           <div className="topbar__spacer" />
 
-          {/* Topbar Right Controls: [Theme Toggle] [Notification Bell] */}
+          {/* Topbar Right Controls: [User Info Chip] + [Notification Bell] */}
           <div className="topbar__actions">
-            {/* Quick Theme Toggle (Light <-> Dark) */}
-            <button
-              type="button"
-              className="topbar__icon-btn topbar__theme-toggle-btn"
-              onClick={handleToggleTheme}
-              title={effectiveTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={effectiveTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            {/* Authenticated User Info */}
+            <div
+              className="topbar__user-chip"
+              title={`${user?.firstName || ''} ${user?.lastName || ''} (${user?.email || ''})`}
             >
-              {effectiveTheme === 'dark' ? (
-                <Sun size={18} className="topbar__theme-icon topbar__theme-icon--sun" />
-              ) : (
-                <Moon size={18} className="topbar__theme-icon topbar__theme-icon--moon" />
-              )}
-            </button>
+              <div className="topbar__user-avatar">
+                {user?.firstName ? user.firstName.charAt(0).toUpperCase() : (user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'U')}
+              </div>
+              <div className="topbar__user-details">
+                <span className="topbar__user-name">
+                  {user?.fullName || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Active User'}
+                </span>
+                <span className="topbar__user-role">
+                  {roleKey === 'super_admin' ? 'SUPER ADMIN' :
+                    roleKey === 'hospital_admin' ? 'HOSPITAL ADMIN' :
+                    (typeof user?.role === 'string' ? user.role : (user?.roleName || 'STAFF')).replace(/_/g, ' ').toUpperCase()}
+                </span>
+              </div>
+            </div>
 
             {/* Notifications Bell & Dropdown Popover */}
             <div className="topbar__notif-wrap" ref={notifRef}>

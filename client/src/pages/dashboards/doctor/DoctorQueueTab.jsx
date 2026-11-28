@@ -474,18 +474,7 @@ export default function DoctorQueueTab({
           </div>
 
           {/* Refresh Action */}
-          <button
-            type="button"
-            onClick={() => fetchQueue(true)}
-            disabled={refreshing}
-            className="btn btn--outline btn--sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', height: '30px', fontSize: '0.75rem', padding: '0 0.55rem' }}
-            title="Refresh queue"
-          >
-            <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {/* ── ERROR ALERT BANNER ── */}

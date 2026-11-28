@@ -32,6 +32,11 @@ import {
 } from 'lucide-react';
 import { hospitalAdminService } from '../../../services/hospitalAdmin.service';
 import StaffProvisioningModal from '../StaffProvisioningModal';
+import {
+  isDepartmentRecommendedForRole,
+  getSpecializationSuggestionsForRole,
+  getSpecializationPlaceholder,
+} from '../../../utils/staffRoleDepartmentConfig';
 
 const ALLOWED_STAFF_ROLES = [
   { value: 'all', label: 'All Roles' },
@@ -182,6 +187,7 @@ export default function HospitalStaffManagementTab({ onStaffChange }) {
     const errors = {};
     if (!editForm.firstName.trim()) errors.firstName = 'First name is required.';
     if (!editForm.lastName.trim()) errors.lastName = 'Last name is required.';
+    if (!editForm.department.trim()) errors.department = 'Department is required.';
 
     if (Object.keys(errors).length > 0) {
       setEditFormErrors(errors);
@@ -443,17 +449,7 @@ export default function HospitalStaffManagementTab({ onStaffChange }) {
             </select>
 
             {/* Refresh Icon */}
-            <button
-              type="button"
-              className="ha-btn ha-btn--secondary ha-btn--sm"
-              onClick={() => fetchStaff()}
-              disabled={loading}
-              title="Refresh staff directory"
-              style={{ padding: '0.45rem 0.65rem' }}
-            >
-              <RefreshCw size={14} className={loading ? 'spin-animation' : ''} />
-            </button>
-
+            
             {/* + Add Staff CTA */}
             <button
               type="button"
@@ -857,37 +853,62 @@ export default function HospitalStaffManagementTab({ onStaffChange }) {
 
                   <div className="ha-form-group">
                     <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
-                      Department
+                      Department <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     {departments.length > 0 ? (
-                      <select
-                        value={editForm.department}
-                        onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
-                        style={{
-                          width: '100%',
-                          background: 'var(--bg-input)',
-                          color: 'var(--text-primary)',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '0.375rem',
-                          padding: '0.5rem',
-                          fontSize: '0.8125rem',
-                        }}
-                      >
-                        <option value="">Select Department...</option>
-                        {departments.map((d) => (
-                          <option key={d._id || d.id || d.name} value={d.name}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
+                      (() => {
+                        const staffRoleCode = selectedStaff?.roleName || selectedStaff?.role?.name || '';
+                        const recDepts = departments.filter((d) => isDepartmentRecommendedForRole(staffRoleCode, d));
+                        const othDepts = departments.filter((d) => !isDepartmentRecommendedForRole(staffRoleCode, d));
+                        return (
+                          <select
+                            value={editForm.department}
+                            onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
+                            style={{
+                              width: '100%',
+                              background: 'var(--bg-input)',
+                              color: 'var(--text-primary)',
+                              border: editFormErrors.department ? '1px solid #ef4444' : '1px solid var(--border-color)',
+                              borderRadius: '0.375rem',
+                              padding: '0.5rem',
+                              fontSize: '0.8125rem',
+                            }}
+                          >
+                            <option value="">Select Department...</option>
+                            {recDepts.length > 0 && (
+                              <optgroup label={`Recommended for ${staffRoleCode} (${recDepts.length})`}>
+                                {recDepts.map((d) => (
+                                  <option key={d._id || d.id || d.name} value={d.name}>
+                                    {d.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {othDepts.length > 0 && (
+                              <optgroup label={`Other Hospital Departments (${othDepts.length})`}>
+                                {othDepts.map((d) => (
+                                  <option key={d._id || d.id || d.name} value={d.name}>
+                                    {d.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                        );
+                      })()
                     ) : (
                       <input
                         type="text"
                         placeholder="e.g. Cardiology"
                         value={editForm.department}
                         onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', borderColor: editFormErrors.department ? '#ef4444' : undefined }}
                       />
+                    )}
+                    {editFormErrors.department && (
+                      <span style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: '0.2rem', display: 'block' }}>
+                        {editFormErrors.department}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -896,15 +917,42 @@ export default function HospitalStaffManagementTab({ onStaffChange }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div className="ha-form-group">
                     <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.8125rem', fontWeight: 600 }}>
-                      Specialization
+                      Specialization / Title
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Cardiothoracic Surgeon"
+                      placeholder={getSpecializationPlaceholder(selectedStaff?.roleName || '')}
                       value={editForm.specialization}
                       onChange={(e) => setEditForm({ ...editForm, specialization: e.target.value })}
                       style={{ width: '100%' }}
                     />
+                    {/* Quick suggestion pills */}
+                    {(() => {
+                      const suggestions = getSpecializationSuggestionsForRole(selectedStaff?.roleName || '');
+                      if (!suggestions || suggestions.length === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', marginTop: '0.35rem' }}>
+                          {suggestions.slice(0, 3).map((sug) => (
+                            <button
+                              key={sug}
+                              type="button"
+                              onClick={() => setEditForm({ ...editForm, specialization: sug })}
+                              style={{
+                                fontSize: '0.6875rem',
+                                padding: '0.1rem 0.4rem',
+                                borderRadius: '9999px',
+                                border: editForm.specialization === sug ? '1px solid #0891b2' : '1px solid var(--border-color)',
+                                background: editForm.specialization === sug ? '#0891b2' : 'var(--bg-surface)',
+                                color: editForm.specialization === sug ? '#fff' : 'var(--text-secondary)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {sug}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="ha-form-group">

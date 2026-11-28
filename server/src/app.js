@@ -6,6 +6,8 @@
  */
 
 const express = require('express');
+const path = require('path');
+const fs = require('fs');
 const cors = require('cors');
 const corsOptions = require('./config/cors');
 const logger = require('./utils/logger');
@@ -34,15 +36,24 @@ app.use((req, res, next) => {
 app.use('/api/v1', routes);
 app.use('/api', routes);
 
-// Root endpoint
-app.get('/', (req, res) => {
-  res.json({
-    success: true,
-    message: 'HMS Server is running',
-    version: '1.0.0',
-    docs: '/api/v1/health',
+// ─── Static Frontend Serving (Unified Production Deployment) ────
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.get(/^(?!\/api).*/, (req, res) => {
+    res.sendFile(path.join(clientDistPath, 'index.html'));
   });
-});
+} else {
+  // Root fallback when frontend build is not co-located
+  app.get('/', (req, res) => {
+    res.json({
+      success: true,
+      message: 'HMS Server is running',
+      version: '1.0.0',
+      docs: '/api/v1/health',
+    });
+  });
+}
 
 // ─── 404 Handler ─────────────────────────────────────────────────
 

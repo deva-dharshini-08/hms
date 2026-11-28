@@ -30,12 +30,16 @@ import {
   History,
   Pill,
 } from 'lucide-react';
-import DoctorAppointmentsTab from './doctor/DoctorAppointmentsTab';
-import DoctorQueueTab from './doctor/DoctorQueueTab';
+import DoctorAppointmentsQueueTab from './doctor/DoctorAppointmentsQueueTab';
+import DoctorClinicalWorkspaceTab from './doctor/DoctorClinicalWorkspaceTab';
+import DoctorScheduleLeaveTab from './doctor/DoctorScheduleLeaveTab';
 import DoctorPatientsTab from './doctor/DoctorPatientsTab';
-import DoctorPatientRecordsTab from './doctor/DoctorPatientRecordsTab';
-import DoctorConsultationsTab from './doctor/DoctorConsultationsTab';
 import DoctorPrescriptionsTab from './doctor/DoctorPrescriptionsTab';
+import DoctorInvestigationsTab from './doctor/DoctorInvestigationsTab';
+import DoctorFollowUpsTab from './doctor/DoctorFollowUpsTab';
+import DoctorReportsTab from './doctor/DoctorReportsTab';
+import DoctorProfileTab from './doctor/DoctorProfileTab';
+import DoctorSettingsTab from './doctor/DoctorSettingsTab';
 import './DoctorDashboard.css';
 
 export default function DoctorDashboard() {
@@ -569,7 +573,11 @@ export default function DoctorDashboard() {
 
                         <button
                           type="button"
-                          onClick={() => handleOpenPatientRecord(task.patientMongoId)}
+                          onClick={() =>
+                            task.type === 'follow_up_due'
+                              ? handleTabChange('follow-ups')
+                              : handleOpenPatientRecord(task.patientMongoId)
+                          }
                           className="btn btn--outline btn--sm"
                           style={{ fontSize: '0.725rem', padding: '0.2rem 0.5rem', whiteSpace: 'nowrap' }}
                         >
@@ -693,67 +701,60 @@ export default function DoctorDashboard() {
             </div>
           </div>
         </>
-      ) : activeTab === 'appointments' ? (
-        <DoctorAppointmentsTab
+      ) : activeTab === 'appointments' || activeTab === 'queue' ? (
+        <DoctorAppointmentsQueueTab
+          initialSubTab={activeTab === 'queue' ? 'queue' : 'appointments'}
           onOpenPatientRecord={handleOpenPatientRecord}
           onStartConsultation={handleStartConsultation}
-        />
-      ) : activeTab === 'queue' ? (
-        <DoctorQueueTab
-          onOpenPatientRecord={handleOpenPatientRecord}
-          onStartConsultation={handleStartConsultation}
+          onNavigateTab={handleTabChange}
         />
       ) : activeTab === 'my-patients' || activeTab === 'patients' ? (
         <DoctorPatientsTab
           onOpenPatientRecord={handleOpenPatientRecord}
           onNavigateTab={handleTabChange}
         />
-      ) : activeTab === 'records' || activeTab === 'patient-records' ? (
-        <DoctorPatientRecordsTab
-          onNavigateTab={handleTabChange}
-        />
-      ) : activeTab === 'consultations' ? (
-        <DoctorConsultationsTab
+      ) : activeTab === 'consultations' || activeTab === 'clinical-workspace' || activeTab === 'records' || activeTab === 'patient-records' ? (
+        <DoctorClinicalWorkspaceTab
+          initialSubTab={activeTab === 'records' || activeTab === 'patient-records' ? 'records' : 'consultations'}
           onNavigateTab={handleTabChange}
           onOpenPatientRecord={handleOpenPatientRecord}
+          onStartConsultation={handleStartConsultation}
         />
       ) : activeTab === 'prescriptions' ? (
         <DoctorPrescriptionsTab
           onNavigateTab={handleTabChange}
           onOpenPatientRecord={handleOpenPatientRecord}
         />
+      ) : activeTab === 'investigations' ? (
+        <DoctorInvestigationsTab
+          onNavigateTab={handleTabChange}
+          onOpenPatientRecord={handleOpenPatientRecord}
+        />
+      ) : activeTab === 'follow-ups' || activeTab === 'followups' ? (
+        <DoctorFollowUpsTab
+          onNavigateTab={handleTabChange}
+          onOpenPatientRecord={handleOpenPatientRecord}
+        />
+      ) : activeTab === 'schedule' || activeTab === 'leave' ? (
+        <DoctorScheduleLeaveTab
+          initialSubTab={activeTab === 'leave' ? 'leave' : 'schedule'}
+          onOpenPatientRecord={handleOpenPatientRecord}
+          onStartConsultation={handleStartConsultation}
+          onNavigateTab={handleTabChange}
+        />
+      ) : activeTab === 'reports' ? (
+        <DoctorReportsTab
+          onNavigateTab={handleTabChange}
+          onOpenPatientRecord={handleOpenPatientRecord}
+        />
       ) : activeTab === 'profile' ? (
-        /* ── CLINICAL PROFILE — rendered without custom header/nav ── */
-        <div className="doc-panel" style={{ padding: '1.5rem' }}>
-          <div style={{ maxWidth: '600px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-              <div className="form-group">
-                <label className="form-label">Full Name</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.name || user?.fullName || ''} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Email</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.email || user?.email || ''} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Department</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.department || user?.department || ''} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Specialization</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.specialization || user?.specialization || ''} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Medical License Number</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.licenseNumber || user?.licenseNumber || 'Verified by Super Admin'} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Contact Phone</label>
-                <input type="text" readOnly className="form-input" value={data?.doctor?.phone || user?.phone || '\u2014'} />
-              </div>
-            </div>
-          </div>
-        </div>
+        <DoctorProfileTab
+          onNavigateTab={handleTabChange}
+        />
+      ) : activeTab === 'settings' ? (
+        <DoctorSettingsTab
+          onNavigateTab={handleTabChange}
+        />
       ) : (
         /* ── SUB-TAB FALLBACK VIEWS (REUSING REAL DATA) ── */
         <div className="doc-panel" style={{ padding: '1.5rem' }}>

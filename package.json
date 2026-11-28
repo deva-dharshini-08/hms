@@ -1,0 +1,34 @@
+{
+  "name": "hospital-management-system",
+  "version": "1.0.0",
+  "description": "Enterprise-Grade Hospital Management System (HMS) built with MERN stack",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "node server/server.js",
+    "server": "node server/server.js",
+    "client": "npm --prefix client run dev",
+    "test": "node server/src/testLoginFlowE2E.js",
+    "test:ot": "node server/src/testOTE2E.js",
+    "test:billing": "node server/src/testBillingDashboardE2E.js",
+    "test:hr": "node server/src/testHRDashboardE2E.js",
+    "test:lab": "node server/src/test_lab_dashboard_verification.js",
+    "test:nurse": "node server/src/test_nurse_dashboard.js",
+    "test:pharmacy": "node server/src/test_pharmacy_dashboard_verification.js",
+    "test:radiology": "node server/src/testRadiologyDashboardE2E.js"
+  },
+  "keywords": [
+    "hospital-management-system",
+    "hms",
+    "healthcare",
+    "mern",
+    "react",
+    "nodejs",
+    "mongodb",
+    "vite"
+  ],
+  "author": "HMS Healthcare Systems",
+  "license": "ISC"
+}
+

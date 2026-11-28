@@ -1,96 +1,52 @@
 /**
  * Theme Context & Provider
  * 
- * Provides global theme state ('light' | 'dark' | 'system') across the entire HMS application.
- * - Persists choice to localStorage ('hms_theme')
- * - Immediately calculates and updates document data-theme attribute
- * - Responds dynamically to operating system color-scheme changes when in 'system' mode
- * - Syncs with authenticated user preferences when available
+ * Enforces standardized Medical Light Mode ('light') across the entire HMS application:
+ * - Always loads and renders in Light Mode
+ * - Purges obsolete 'dark' or 'system' values from localStorage ('hms_theme')
+ * - Immediately sets document data-theme="light" and removes any 'dark' class
+ * - Provides stable API for any components consuming useTheme()
  */
 
-import { createContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useEffect, useCallback } from 'react';
 import { settingsService } from '../services/settings.service';
 
 const ThemeContext = createContext(null);
 
-const getSystemTheme = () => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  return 'light';
-};
-
 export function ThemeProvider({ children }) {
-  // Read initial theme preference from localStorage or default to 'system'
-  const [theme, setThemeState] = useState(() => {
-    try {
-      const stored = localStorage.getItem('hms_theme');
-      if (stored === 'light' || stored === 'dark' || stored === 'system') {
-        return stored;
-      }
-      return 'system';
-    } catch {
-      return 'system';
-    }
-  });
+  // Always enforce 'light' theme
+  const theme = 'light';
+  const effectiveTheme = 'light';
 
-  const [systemTheme, setSystemTheme] = useState(getSystemTheme);
-
-  // Calculate effective active theme ('light' or 'dark')
-  const effectiveTheme = theme === 'system' ? systemTheme : theme;
-
-  const applyThemeToDOM = (activeTheme) => {
+  const applyThemeToDOM = () => {
     if (typeof document === 'undefined') return;
-    document.documentElement.setAttribute('data-theme', activeTheme);
-    if (activeTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.classList.remove('dark');
   };
 
-  // Apply effective theme to DOM whenever it changes
+  // Enforce light theme on DOM and clean up localStorage on mount
   useEffect(() => {
-    applyThemeToDOM(effectiveTheme);
-  }, [effectiveTheme]);
-
-  // Listen to OS theme changes when in 'system' mode
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleSystemChange = (e) => {
-      setSystemTheme(e.matches ? 'dark' : 'light');
-    };
-
-    if (mediaQuery.addEventListener) {
-      mediaQuery.addEventListener('change', handleSystemChange);
-      return () => mediaQuery.removeEventListener('change', handleSystemChange);
-    } else if (mediaQuery.addListener) {
-      mediaQuery.addListener(handleSystemChange);
-      return () => mediaQuery.removeListener(handleSystemChange);
+    applyThemeToDOM();
+    try {
+      localStorage.setItem('hms_theme', 'light');
+    } catch {
+      // ignore
     }
   }, []);
 
-  // Update theme function
+  // Safe setTheme stub for backward compatibility — enforces 'light'
   const setTheme = useCallback((newTheme) => {
-    if (!['light', 'dark', 'system'].includes(newTheme)) return;
-
-    const active = newTheme === 'system' ? getSystemTheme() : newTheme;
-    applyThemeToDOM(active);
-
-    setThemeState(newTheme);
+    applyThemeToDOM();
     try {
-      localStorage.setItem('hms_theme', newTheme);
-    } catch (err) {
-      console.warn('Could not save theme to localStorage:', err);
+      localStorage.setItem('hms_theme', 'light');
+    } catch {
+      // ignore
     }
-
-    // Persist to backend preferences if logged in
+    // If backend token is present, ensure preference is stored as 'light'
     const token = localStorage.getItem('hms_access_token');
-    if (token) {
-      settingsService.updatePreferences({ theme: newTheme }).catch(() => {
-        // Silently ignore background sync errors
+    if (token && newTheme !== 'light') {
+      settingsService.updatePreferences({ theme: 'light' }).catch(() => {
+        // Silently ignore background sync
       });
     }
   }, []);
@@ -98,7 +54,7 @@ export function ThemeProvider({ children }) {
   const value = {
     theme,
     effectiveTheme,
-    isDark: effectiveTheme === 'dark',
+    isDark: false,
     setTheme,
   };
 

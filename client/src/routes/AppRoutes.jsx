@@ -30,6 +30,9 @@ import StaffDashboard from '../pages/dashboards/StaffDashboard';
 import PharmacyDashboard from '../pages/dashboards/PharmacyDashboard';
 import LabTechnicianDashboard from '../pages/dashboards/LabTechnicianDashboard';
 import RadiologyDashboard from '../pages/dashboards/RadiologyDashboard';
+import BillingDashboard from '../pages/dashboards/BillingDashboard';
+import HRDashboard from '../pages/dashboards/HRDashboard';
+import OperationTheatreDashboard from '../pages/dashboards/OperationTheatreDashboard';
 import SettingsPage from '../pages/settings/SettingsPage';
 
 
@@ -121,7 +124,7 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/pharmacist"
           element={
-            <RoleRoute roles={['pharmacist', 'super_admin']}>
+            <RoleRoute roles={['pharmacist', 'hospital_admin', 'super_admin']}>
               <PharmacyDashboard />
             </RoleRoute>
           }
@@ -129,7 +132,7 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/pharmacy"
           element={
-            <RoleRoute roles={['pharmacist', 'super_admin']}>
+            <RoleRoute roles={['pharmacist', 'hospital_admin', 'super_admin']}>
               <PharmacyDashboard />
             </RoleRoute>
           }
@@ -137,7 +140,7 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/lab"
           element={
-            <RoleRoute roles={['lab_technician', 'super_admin']}>
+            <RoleRoute roles={['lab_technician', 'hospital_admin', 'super_admin']}>
               <LabTechnicianDashboard />
             </RoleRoute>
           }
@@ -145,7 +148,7 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/lab-technician"
           element={
-            <RoleRoute roles={['lab_technician', 'super_admin']}>
+            <RoleRoute roles={['lab_technician', 'hospital_admin', 'super_admin']}>
               <LabTechnicianDashboard />
             </RoleRoute>
           }
@@ -162,16 +165,56 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/ot"
           element={
-            <RoleRoute roles={['ot_staff']}>
-              <StaffDashboard roleKey="ot_staff" />
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/ot/surgeries"
+          element={
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard defaultTab="surgeries" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/ot/theatres"
+          element={
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard defaultTab="theatres" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/ot/rooms"
+          element={
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard defaultTab="theatres" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/ot/teams"
+          element={
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard defaultTab="teams" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/ot/recovery"
+          element={
+            <RoleRoute roles={['ot_staff', 'doctor', 'nurse', 'hospital_admin', 'super_admin']}>
+              <OperationTheatreDashboard defaultTab="recovery" />
             </RoleRoute>
           }
         />
         <Route
           path="/dashboard/billing"
           element={
-            <RoleRoute roles={['billing_staff']}>
-              <StaffDashboard roleKey="billing_staff" />
+            <RoleRoute roles={['billing_staff', 'cashier', 'hospital_admin', 'super_admin']}>
+              <BillingDashboard />
             </RoleRoute>
           }
         />
@@ -186,8 +229,8 @@ export default function AppRoutes() {
         <Route
           path="/dashboard/hr"
           element={
-            <RoleRoute roles={['hr_staff']}>
-              <StaffDashboard roleKey="hr_staff" />
+            <RoleRoute roles={['hr_staff', 'hospital_admin', 'super_admin']}>
+              <HRDashboard />
             </RoleRoute>
           }
         />

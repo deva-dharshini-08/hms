@@ -1,72 +1,100 @@
 /**
  * HMS Radiology & Imaging Diagnostics Workspace
  * 
- * Master Coordinator Component for all 14 Radiology operational modules:
- * 1.  dashboard      -> RadiologyOverviewTab
- * 2.  requests       -> ImagingRequestsTab
- * 3.  scheduling     -> SchedulingTab
- * 4.  preparation    -> PatientPreparationTab
- * 5.  queue          -> ImagingQueueTab
- * 6.  processing     -> StudyProcessingTab
- * 7.  entry          -> ReportEntryTab
- * 8.  verification   -> ReportVerificationTab
- * 9.  critical       -> CriticalFindingsTab
- * 10. reports        -> ImagingReportsTab
- * 11. patients       -> RadiologyPatientsTab
- * 12. equipment      -> EquipmentTab
- * 13. notifications  -> RadiologyNotificationsTab
- * 14. profile        -> RadiologyProfileTab
+ * Master Coordinator Component for the 7 Streamlined Portal Pages:
+ * 1. dashboard            -> RadiologyOverviewTab (Page 1)
+ * 2. requests             -> ImagingRequestsTab (Page 2)
+ * 3. scheduling           -> SchedulingTab (Page 3)
+ * 4. study-tracking       -> StudyTrackingTab (Page 4: unified worklist, safety, acquisition)
+ * 5. reports-verification -> ReportsVerificationTab (Page 5: reporting workstation & verification)
+ * 6. billing-reports      -> ImagingBillingReportsTab (Page 6: revenue & invoicing ledger)
+ * 7. records              -> ImagingRecordsTab (Page 7: patient imaging archive & report viewer)
+ * 
+ * Plus Account & Notifications:
+ * - profile               -> RadiologyProfileTab
+ * - notifications         -> RadiologyNotificationsTab
+ * 
+ * Backward-Compatible Aliases:
+ * - 'queue', 'preparation', 'processing', 'equipment' -> study-tracking
+ * - 'entry', 'verification', 'critical'               -> reports-verification
+ * - 'reports', 'patients'                             -> records
  */
 
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 
-// Radiology Sub-Module Tabs
+// Canonical 7 Radiology Sub-Module Tabs
 import RadiologyOverviewTab from './radiology/RadiologyOverviewTab';
 import ImagingRequestsTab from './radiology/ImagingRequestsTab';
 import SchedulingTab from './radiology/SchedulingTab';
-import PatientPreparationTab from './radiology/PatientPreparationTab';
-import ImagingQueueTab from './radiology/ImagingQueueTab';
-import StudyProcessingTab from './radiology/StudyProcessingTab';
-import ReportEntryTab from './radiology/ReportEntryTab';
-import ReportVerificationTab from './radiology/ReportVerificationTab';
-import CriticalFindingsTab from './radiology/CriticalFindingsTab';
-import ImagingReportsTab from './radiology/ImagingReportsTab';
-import RadiologyPatientsTab from './radiology/RadiologyPatientsTab';
-import EquipmentTab from './radiology/EquipmentTab';
+import StudyTrackingTab from './radiology/StudyTrackingTab';
+import ReportsVerificationTab from './radiology/ReportsVerificationTab';
+import ImagingBillingReportsTab from './radiology/ImagingBillingReportsTab';
+import ImagingRecordsTab from './radiology/ImagingRecordsTab';
+
+// Account & Notification Support
 import RadiologyNotificationsTab from './radiology/RadiologyNotificationsTab';
 import RadiologyProfileTab from './radiology/RadiologyProfileTab';
+import RadiologySettingsTab from './radiology/RadiologySettingsTab';
 
 export default function RadiologyDashboard() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'dashboard';
+  const rawTab = searchParams.get('tab') || 'dashboard';
 
-  // Cross-module contextual state
+  // Map legacy / alias tab IDs to canonical 7 portal pages
+  let activeTab = rawTab;
+  let subtabParam = searchParams.get('subtab') || null;
+
+  if (['queue', 'preparation', 'processing', 'equipment'].includes(rawTab)) {
+    activeTab = 'study-tracking';
+  } else if (rawTab === 'critical') {
+    activeTab = 'reports-verification';
+    if (!subtabParam) subtabParam = 'critical';
+  } else if (['entry', 'verification'].includes(rawTab)) {
+    activeTab = 'reports-verification';
+  } else if (['reports', 'patients'].includes(rawTab)) {
+    activeTab = 'records';
+  }
+
+  // Cross-module contextual state for seamless deep navigation
   const [activeRequestForSchedule, setActiveRequestForSchedule] = useState(null);
-  const [activeStudyForProcessing, setActiveStudyForProcessing] = useState(null);
-  const [activeStudyForEntry, setActiveStudyForEntry] = useState(null);
+  const [activeStudyForTracking, setActiveStudyForTracking] = useState(null);
   const [activeReportForVerification, setActiveReportForVerification] = useState(null);
-  const [activeReportForView, setActiveReportForView] = useState(null);
-  const [activePatientForHistory, setActivePatientForHistory] = useState(null);
+  const [activeRecordForView, setActiveRecordForView] = useState(null);
 
   // Tab navigation handler
   const handleNavigateTab = (tabId, extraData = null) => {
-    if (tabId === 'scheduling' && extraData) {
-      setActiveRequestForSchedule(extraData);
-    } else if (tabId === 'processing' && extraData) {
-      setActiveStudyForProcessing(extraData);
-    } else if (tabId === 'entry' && extraData) {
-      setActiveStudyForEntry(extraData);
-    } else if (tabId === 'verification' && extraData) {
-      setActiveReportForVerification(extraData);
-    } else if (tabId === 'reports' && extraData) {
-      setActiveReportForView(extraData);
-    } else if (tabId === 'patients' && extraData) {
-      setActivePatientForHistory(extraData);
+    let canonicalTab = tabId;
+    let queryParams = {};
+
+    if (['queue', 'preparation', 'processing', 'equipment', 'study-tracking'].includes(tabId)) {
+      canonicalTab = 'study-tracking';
+      if (extraData) setActiveStudyForTracking(extraData);
+    } else if (tabId === 'critical') {
+      canonicalTab = 'reports-verification';
+      queryParams.subtab = 'critical';
+      if (extraData) setActiveReportForVerification({ ...extraData, subtab: 'critical' });
+    } else if (['entry', 'verification', 'reports-verification'].includes(tabId)) {
+      canonicalTab = 'reports-verification';
+      if (extraData) {
+        if (extraData.subtab) queryParams.subtab = extraData.subtab;
+        setActiveReportForVerification(extraData);
+      }
+    } else if (['reports', 'patients', 'records'].includes(tabId)) {
+      canonicalTab = 'records';
+      if (extraData) setActiveRecordForView(extraData);
+    } else if (tabId === 'scheduling') {
+      canonicalTab = 'scheduling';
+      if (extraData) setActiveRequestForSchedule(extraData);
+    } else if (['billing', 'billing-reports'].includes(tabId)) {
+      canonicalTab = 'billing-reports';
+    } else if (tabId === 'requests') {
+      canonicalTab = 'requests';
     }
-    setSearchParams({ tab: tabId });
+
+    setSearchParams({ tab: canonicalTab, ...queryParams });
   };
 
   return (
@@ -80,12 +108,14 @@ export default function RadiologyDashboard() {
                 onNavigateTab={handleNavigateTab}
               />
             );
+
           case 'requests':
             return (
               <ImagingRequestsTab
                 onNavigateTab={handleNavigateTab}
               />
             );
+
           case 'scheduling':
             return (
               <SchedulingTab
@@ -93,77 +123,60 @@ export default function RadiologyDashboard() {
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'preparation':
+
+          case 'study-tracking':
             return (
-              <PatientPreparationTab
+              <StudyTrackingTab
+                activeStudy={activeStudyForTracking}
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'queue':
+
+          case 'reports-verification':
             return (
-              <ImagingQueueTab
+              <ReportsVerificationTab
+                activeReport={activeReportForVerification || (subtabParam ? { subtab: subtabParam } : null)}
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'processing':
+
+          case 'billing-reports':
             return (
-              <StudyProcessingTab
-                activeStudy={activeStudyForProcessing}
+              <ImagingBillingReportsTab
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'entry':
+
+          case 'records':
             return (
-              <ReportEntryTab
-                activeStudy={activeStudyForEntry}
+              <ImagingRecordsTab
+                activeRecord={activeRecordForView}
                 onNavigateTab={handleNavigateTab}
               />
             );
-          case 'verification':
-            return (
-              <ReportVerificationTab
-                activeReport={activeReportForVerification}
-                onNavigateTab={handleNavigateTab}
-              />
-            );
-          case 'critical':
-            return (
-              <CriticalFindingsTab
-                onNavigateTab={handleNavigateTab}
-              />
-            );
-          case 'reports':
-            return (
-              <ImagingReportsTab
-                activeReport={activeReportForView}
-                onNavigateTab={handleNavigateTab}
-              />
-            );
-          case 'patients':
-            return (
-              <RadiologyPatientsTab
-                activePatient={activePatientForHistory}
-                onNavigateTab={handleNavigateTab}
-              />
-            );
-          case 'equipment':
-            return (
-              <EquipmentTab
-                onNavigateTab={handleNavigateTab}
-              />
-            );
+
           case 'notifications':
             return (
               <RadiologyNotificationsTab
                 onNavigateTab={handleNavigateTab}
               />
             );
+
           case 'profile':
             return (
               <RadiologyProfileTab
                 user={user}
               />
             );
+
+          case 'settings':
+            return (
+              <RadiologySettingsTab
+                user={user}
+                onNavigateTab={handleNavigateTab}
+              />
+            );
+
           default:
             return (
               <RadiologyOverviewTab

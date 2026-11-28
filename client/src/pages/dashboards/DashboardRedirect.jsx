@@ -24,6 +24,6 @@ export default function DashboardRedirect() {
     return <Navigate to="/login" replace />;
   }
 
-  const destination = getDashboardPathForRole(user.role);
+  const destination = getDashboardPathForRole(user);
   return <Navigate to={destination} replace />;
 }

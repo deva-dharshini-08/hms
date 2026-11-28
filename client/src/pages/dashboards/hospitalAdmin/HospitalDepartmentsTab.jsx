@@ -5,7 +5,7 @@
  * department governance module.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2,
   Search,
@@ -17,20 +17,19 @@ import {
   AlertCircle,
   Stethoscope,
   Users,
-  Bed,
   MapPin,
   RefreshCw,
   X,
-  Shield,
   UserCheck,
 } from 'lucide-react';
 import { hospitalAdminService } from '../../../services/hospitalAdmin.service';
+import { STANDARD_DEPARTMENT_TEMPLATES } from '../../../utils/staffRoleDepartmentConfig';
 
 export default function HospitalDepartmentsTab({ onDepartmentChange }) {
   // ─── 1. Core State ───
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [_refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -40,7 +39,7 @@ export default function HospitalDepartmentsTab({ onDepartmentChange }) {
 
   // ─── 3. Staff / Eligible Heads State ───
   const [eligibleHeads, setEligibleHeads] = useState([]);
-  const [loadingHeads, setLoadingHeads] = useState(false);
+  const [_loadingHeads, setLoadingHeads] = useState(false);
 
   // ─── 4. Modals State ───
   const [deptModalOpen, setDeptModalOpen] = useState(false);
@@ -153,6 +152,11 @@ export default function HospitalDepartmentsTab({ onDepartmentChange }) {
     });
   }, [departments, searchTerm, statusFilter]);
 
+  // Check if Nursing Services department exists
+  const hasNursingServices = useMemo(() => {
+    return departments.some((d) => /nursing/i.test(d.name));
+  }, [departments]);
+
   // ─── Modal Open Handlers ───
   const handleOpenAdd = () => {
     setEditingDept(null);
@@ -162,6 +166,22 @@ export default function HospitalDepartmentsTab({ onDepartmentChange }) {
       description: '',
       location: 'Main Medical Wing',
       capacity: 25,
+      headOfDepartment: '',
+      headName: '',
+    });
+    setFormErrors({});
+    setDeptModalOpen(true);
+  };
+
+  const handleApplyTemplate = (templateName) => {
+    const tmpl = STANDARD_DEPARTMENT_TEMPLATES.find((t) => t.name.toLowerCase() === templateName.toLowerCase());
+    setEditingDept(null);
+    setFormData({
+      name: tmpl ? tmpl.name : templateName,
+      code: tmpl ? tmpl.code : 'NURS',
+      description: tmpl ? tmpl.description : 'Central inpatient and outpatient nursing care and ward administration.',
+      location: 'Main Medical Wing',
+      capacity: tmpl ? tmpl.capacity : 50,
       headOfDepartment: '',
       headName: '',
     });
@@ -351,6 +371,39 @@ export default function HospitalDepartmentsTab({ onDepartmentChange }) {
             </button>
           </div>
         </div>
+
+        {/* ── Nursing Services Setup Banner ── */}
+        {!loading && departments.length > 0 && !hasNursingServices && (
+          <div
+            style={{
+              margin: '0.75rem 1.25rem 0 1.25rem',
+              background: 'rgba(8, 145, 178, 0.08)',
+              border: '1px solid rgba(8, 145, 178, 0.25)',
+              borderRadius: '8px',
+              padding: '0.75rem 1rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', fontSize: '0.8125rem' }}>
+              <AlertCircle size={16} color="#0891b2" style={{ flexShrink: 0 }} />
+              <span style={{ color: 'var(--text-primary)' }}>
+                <strong>Nursing Services</strong> is not yet configured for this hospital facility. Configure it to support nursing staff department assignments.
+              </span>
+            </div>
+            <button
+              type="button"
+              className="ha-btn ha-btn--primary ha-btn--sm"
+              style={{ whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}
+              onClick={() => handleApplyTemplate('Nursing Services')}
+            >
+              <Plus size={13} />
+              <span>Configure Nursing Services</span>
+            </button>
+          </div>
+        )}
 
         {/* ── Table & Content Section ── */}
         <div className="ha-panel__body" style={{ padding: 0 }}>
@@ -587,6 +640,63 @@ export default function HospitalDepartmentsTab({ onDepartmentChange }) {
                   <div className="ha-alert ha-alert--error" style={{ margin: 0, padding: '0.625rem' }}>
                     <AlertCircle size={15} />
                     <span style={{ fontSize: '0.8125rem' }}>{formErrors.submit}</span>
+                  </div>
+                )}
+
+                {/* Quick Fill from Standard Template (Only for new departments) */}
+                {!editingDept && (
+                  <div
+                    style={{
+                      background: 'rgba(8, 145, 178, 0.05)',
+                      border: '1px dashed rgba(8, 145, 178, 0.35)',
+                      borderRadius: '6px',
+                      padding: '0.65rem 0.75rem',
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'block',
+                        marginBottom: '0.35rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Quick Fill from Standard Department Template (Optional)
+                    </label>
+                    <select
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        const tmpl = STANDARD_DEPARTMENT_TEMPLATES.find((t) => t.name === val);
+                        if (tmpl) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            name: tmpl.name,
+                            code: tmpl.code,
+                            description: tmpl.description,
+                            capacity: tmpl.capacity || prev.capacity,
+                          }));
+                          setFormErrors({});
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        background: 'var(--bg-input)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '0.375rem',
+                        padding: '0.4rem 0.5rem',
+                        fontSize: '0.8125rem',
+                      }}
+                    >
+                      <option value="">-- Choose a standard hospital department template --</option>
+                      {STANDARD_DEPARTMENT_TEMPLATES.map((t) => (
+                        <option key={t.code} value={t.name}>
+                          {t.name} ({t.code}) — {t.capacity} beds
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 )}
 

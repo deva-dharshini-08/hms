@@ -1,0 +1,211 @@
+/**
+ * Patient Registration Stylesheet
+ * Reception & Front Desk Module
+ */
+
+.pr-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Header & Context Strip */
+.pr-header-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.pr-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.pr-context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #ecfeff;
+  border: 1px solid #a5f3fc;
+  color: #0891b2;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 20px;
+}
+
+/* Progress Stepper */
+.pr-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.pr-step-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface, #f8fafc);
+  color: var(--text-secondary, #64748b);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+.pr-step-tab:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.pr-step-tab.active {
+  background: #ecfeff;
+  border-color: #0891b2;
+  color: #0891b2;
+  box-shadow: 0 0 0 1px #0891b2;
+}
+
+.pr-step-tab.completed {
+  border-color: #10b981;
+  background: #f0fdf4;
+  color: #059669;
+}
+
+.pr-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pr-step-tab.active .pr-step-badge {
+  background: #0891b2;
+  color: #ffffff;
+}
+
+.pr-step-tab.completed .pr-step-badge {
+  background: #10b981;
+  color: #ffffff;
+}
+
+/* Duplicate Check Notification Box */
+.pr-duplicate-banner {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  color: #92400e;
+  margin-bottom: 1.25rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.pr-duplicate-match-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.pr-duplicate-match-card {
+  background: #ffffff;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 0.75rem;
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* Chips for quick selection */
+.pr-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.pr-chip {
+  background: var(--bg-surface, #f1f5f9);
+  border: 1px solid var(--border-color, #cbd5e1);
+  color: var(--text-primary, #334155);
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.pr-chip:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+.pr-chip.selected {
+  background: #0891b2;
+  border-color: #0e7490;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Patient Card / Slip Print Styles */
+.pr-patient-card-print {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .pr-patient-card-modal,
+  .pr-patient-card-modal * {
+    visibility: visible;
+  }
+  .pr-patient-card-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+  }
+  .pr-no-print {
+    display: none !important;
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 900px) {
+  .pr-stepper {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .pr-stepper {
+    grid-template-columns: 1fr;
+  }
+  .pr-header-top {
+    flex-direction: column;
+  }
+}
+

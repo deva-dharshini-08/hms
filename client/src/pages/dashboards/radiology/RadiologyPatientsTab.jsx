@@ -88,11 +88,7 @@ export default function RadiologyPatientsTab({ activePatient, onNavigateTab }) {
           </p>
         </div>
         <div className="lab-header-actions">
-          <button className="lab-btn lab-btn-secondary" onClick={fetchPatients} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {error && (

@@ -86,4 +86,10 @@ router.put('/profile', hospitalAdminController.updateMyProfile);
 router.put('/change-password', authController.changePassword);
 router.put('/profile/password', authController.changePassword);
 
+// 14. Doctor & Staff Leave Approvals
+router.get('/leaves', hospitalAdminController.getAllLeaveRequests);
+router.get('/leaves/:id', hospitalAdminController.getLeaveRequestById);
+router.patch('/leaves/:id/approve', hospitalAdminController.approveLeaveRequest);
+router.patch('/leaves/:id/reject', hospitalAdminController.rejectLeaveRequest);
+
 module.exports = router;

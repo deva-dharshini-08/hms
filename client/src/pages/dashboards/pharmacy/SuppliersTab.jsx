@@ -107,15 +107,6 @@ export default function SuppliersTab({ onNavigateTab }) {
         <div className="pharm-header-actions">
           <button
             type="button"
-            className="pharm-btn pharm-btn--secondary"
-            onClick={fetchSuppliers}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'rec-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
             className="pharm-btn pharm-btn--primary"
             onClick={() => setShowAddModal(true)}
           >

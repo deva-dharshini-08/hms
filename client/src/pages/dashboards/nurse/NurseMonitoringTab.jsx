@@ -388,7 +388,7 @@ export default function NurseMonitoringTab() {
                     <option value="">Select Inpatient</option>
                     {inpatients.map((p) => (
                       <option key={p.patientId} value={p.patientId}>
-                        {p.name} — {p.bed} ({p.room})
+                        {p.patientName || p.name} — {p.bed} ({p.room})
                       </option>
                     ))}
                   </select>

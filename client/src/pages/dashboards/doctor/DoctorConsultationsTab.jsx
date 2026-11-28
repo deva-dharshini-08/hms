@@ -16,7 +16,6 @@ import {
   Clock,
   User,
   Search,
-  RefreshCw,
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
@@ -50,7 +49,6 @@ export default function DoctorConsultationsTab({
     waiting: 0,
   });
   const [loadingList, setLoadingList] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [listError, setListError] = useState(null);
 
   // Filters
@@ -95,8 +93,8 @@ export default function DoctorConsultationsTab({
   }, [searchQuery]);
 
   // ── 3. Fetch Consultations List ──
-  const fetchConsultations = useCallback(async (isSilent = false) => {
-    if (!isSilent) setLoadingList(true);
+  const fetchConsultations = useCallback(async () => {
+    setLoadingList(true);
     setListError(null);
 
     try {
@@ -120,19 +118,12 @@ export default function DoctorConsultationsTab({
       );
     } finally {
       setLoadingList(false);
-      setRefreshing(false);
     }
   }, [statusFilter, debouncedSearch, selectedDate]);
 
   useEffect(() => {
     fetchConsultations();
   }, [fetchConsultations]);
-
-  // Manual Refresh
-  const handleRefresh = () => {
-    setRefreshing(true);
-    fetchConsultations(true);
-  };
 
   // ── 4. Load Single Consultation Encounter ──
   const loadConsultationEncounter = useCallback(async (id) => {
@@ -308,7 +299,7 @@ export default function DoctorConsultationsTab({
         </div>
 
         <div className="doc-patients-header-right" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {selectedConsultation ? (
+          {selectedConsultation && (
             <button
               type="button"
               onClick={handleCloseEncounter}
@@ -317,18 +308,6 @@ export default function DoctorConsultationsTab({
             >
               <ArrowLeft size={14} />
               <span>Back to Directory</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={refreshing || loadingList}
-              className="btn btn--outline btn--sm"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem' }}
-              title="Refresh consultations"
-            >
-              <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-              <span>Refresh</span>
             </button>
           )}
         </div>

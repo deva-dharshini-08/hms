@@ -311,25 +311,7 @@ export default function DoctorPatientRecordsTab({ onNavigateTab: _onNavigateTab 
           )}
 
           {/* Refresh Action */}
-          <button
-            type="button"
-            onClick={() => loadPatientRecord(selectedPatientId, true)}
-            className="btn btn--outline btn--sm"
-            style={{
-              height: '30px',
-              padding: '0 0.65rem',
-              fontSize: '0.75rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-            }}
-            disabled={!selectedPatientId || loadingRecord || refreshing}
-            title="Refresh clinical records"
-          >
-            <RefreshCw size={13} className={refreshing ? 'spin-animation' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </header>
 
       {/* ── 2. STATE A: NO PATIENT SELECTED YET ── */}

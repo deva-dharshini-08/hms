@@ -778,18 +778,7 @@ export default function HospitalManagementView({ initialView = 'list', onTabChan
 
             {/* Refresh & Add Action */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn btn--outline btn--sm"
-                onClick={fetchHospitals}
-                disabled={loadingHospitals}
-                title="Refresh list"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem' }}
-              >
-                <RefreshCw size={14} className={loadingHospitals ? 'spin-animation' : ''} />
-                <span>Refresh</span>
-              </button>
-              <button
+                            <button
                 type="button"
                 className="btn btn--primary btn--sm"
                 onClick={() => {

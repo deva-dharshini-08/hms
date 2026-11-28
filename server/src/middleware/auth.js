@@ -65,8 +65,8 @@ const protect = async (req, res, next) => {
       return next(new ApiError(403, 'Your account application was rejected.'));
     }
 
-    if (!user.isActive || user.status === 'inactive') {
-      return next(new ApiError(403, 'Your account is currently inactive. Please contact the hospital administrator.'));
+    if (!user.isActive || ['inactive', 'resigned', 'terminated'].includes(user.status)) {
+      return next(new ApiError(403, 'Your account is currently inactive or deactivated. Please contact the hospital administrator.'));
     }
 
     // Check if temporary-password account must change password before accessing system

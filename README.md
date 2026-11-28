@@ -1,196 +1,187 @@
-# 🏥 HMS — Hospital Management System
+# 🏥 HMS — Enterprise Hospital Management System
 
-A comprehensive, production-grade Hospital Management System covering clinical operations, patient management, hospital administration, analytics, AI-assisted workflows, and SaaS capabilities.
+A comprehensive, production-grade Hospital Management System covering clinical workflows, surgical coordination, diagnostic laboratories, radiology imaging, pharmacy management, inpatient & outpatient care, billing, human resources, and multi-role hospital administration.
 
-**45 modules** across Core (20), Essential (14), and Advanced (11) feature areas.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | React 19, Vite 8, React Router, Axios, Lucide Icons |
-| **Backend** | Node.js, Express 5, Mongoose 9 |
-| **Database** | MongoDB |
-| **Auth** | JWT (access + refresh tokens), bcryptjs |
-| **Styling** | Vanilla CSS with design tokens |
+**12 Portals & Clinical Workflow Suites** built with a modern MERN stack architecture.
 
 ---
 
-## Project Structure
+## 🚀 Tech Stack
+
+| Layer | Technology | Key Capabilities |
+|-------|------------|------------------|
+| **Frontend** | React 19, Vite 8, React Router 7 | Fast HMR, SPA client-side routing, tree-shaking, production minification |
+| **Icons & UI** | Lucide React | Unified healthcare design system, standardized light mode, full-width responsive layouts |
+| **Backend** | Node.js, Express 5 | RESTful APIs, JWT authentication, granular RBAC, CORS security, audit logging |
+| **Database** | MongoDB, Mongoose 9 | Relational population, schema validations, indexed collections, transaction safety |
+| **Security** | bcryptjs, jsonwebtoken, CORS | Role-based authorization, rate-limiting ready, password hashing, session revocation |
+
+---
+
+## 🏛️ Comprehensive Role & Portal Architecture
+
+| Portal / Role | Key Features & Modules |
+|---------------|------------------------|
+| **Super Admin** | Multi-hospital directory, system configurations, canonical permissions synchronization, global audit logs, operational statistics |
+| **Hospital Admin** | Hospital profiles, branch settings, clinical departments, staff directory & provisioning, administrative reports, leave approvals, notifications |
+| **Doctor** | Appointments, clinical consultations, e-Prescriptions, clinical investigations, patient medical records, queue management, clinical follow-ups, duty schedule |
+| **Nursing Care Station** | Ward inpatients, vital signs monitoring & early warning alerts, eMAR medication administration, doctor order execution, care tasks checklist, emergency alerts, SBAR shift handover |
+| **Pharmacy Management** | Medicine catalog, batch & expiry monitoring, dispensing queue, prescription fulfillment, sales billing & receipts, stock adjustments, purchase orders, supplier management |
+| **Laboratory Diagnostics** | Specimen collection & accessioning, sample tracking, test processing queue, result entry & validation, critical/panic value alerts, test catalog, lab reports |
+| **Radiology & Imaging** | Modality scheduling (X-Ray, CT, MRI, Ultrasound), study acquisition tracking, DICOM image viewing, report authoring & radiologist sign-off, urgent findings escalation, radiology billing |
+| **Operation Theatre (OT)** | Live surgical suites tracking, surgery scheduling & conflict prevention, OT room turnover & cleaning, surgical teams coordination, Post-Op PACU recovery management |
+| **Reception & Front Desk** | Patient registration & directory, OPD registration, appointments booking, check-in/check-out workstation, queue token dispenser, inpatient bed admission |
+| **Billing & Cashier** | Multi-service invoice generation, payment collection (Cash, Card, UPI, Insurance), refund approvals & processing, daily collection ledger, financial KPIs |
+| **Human Resources (HR)** | Staff directory & employment profiles, attendance tracking, shift rosters, leave requests & balance tracking, monthly payroll calculation & payslips, HR reports |
+| **Patient Portal** | Profile management, appointment booking, medical history, lab/imaging report access, billing summary, prescription downloads |
+
+---
+
+## 📁 Repository Structure
 
 ```
 hms/
-├── server/                   # Backend API
-│   ├── server.js             # Entry point
-│   ├── .env.example          # Environment template
-│   └── src/
-│       ├── app.js            # Express app setup
-│       ├── config/           # DB, CORS, env config
-│       ├── controllers/      # Route handlers
-│       ├── middleware/        # Auth, RBAC, error handling
-│       ├── models/           # Mongoose schemas
-│       ├── routes/           # API route definitions
-│       ├── services/         # Business logic
-│       ├── utils/            # ApiError, ApiResponse, logger, constants
-│       └── validations/      # Request validation schemas
+├── client/                     # Frontend Single Page Application (SPA)
+│   ├── public/                 # Static assets & SPA routing fallback (_redirects)
+│   ├── src/
+│   │   ├── components/         # Shared design system components (Button, Input, Modal, KpiCard, PageHeader)
+│   │   ├── context/            # React AuthContext, ThemeContext
+│   │   ├── layouts/            # DashboardLayout, AuthLayout
+│   │   ├── pages/              # Portal views (admin, doctor, nurse, pharmacy, lab, radiology, ot, hr, billing, reception)
+│   │   ├── routes/             # RoleRoute, AppRoutes (RBAC Route Guards)
+│   │   └── services/           # Axios API services with JWT auto-refresh
+│   ├── vite.config.js          # Vite build and proxy configuration
+│   └── package.json            # Frontend dependencies & scripts
 │
-├── client/                   # Frontend SPA
-│   ├── index.html
-│   └── src/
-│       ├── App.jsx           # Root component
-│       ├── index.css         # Design system
-│       ├── context/          # React contexts (Auth)
-│       ├── layouts/          # AuthLayout, DashboardLayout
-│       ├── pages/            # Page components by module
-│       ├── routes/           # Route definitions & guards
-│       ├── services/         # API service layer
-│       ├── components/       # Reusable UI components
-│       ├── hooks/            # Custom hooks
-│       └── utils/            # Formatters, validators, constants
+├── server/                     # Backend API Server
+│   ├── server.js               # Entry point & cluster initialization
+│   ├── src/
+│   │   ├── app.js              # Express app, middleware, CORS, unified static serving
+│   │   ├── config/             # Database connection, environment variables, CORS options
+│   │   ├── controllers/        # Enterprise route controllers
+│   │   ├── middleware/         # authMiddleware, roleAuthorization, errorHandler
+│   │   ├── models/             # Mongoose schemas (50+ clinical & operational models)
+│   │   ├── routes/             # Modular API routes (/api/v1/*)
+│   │   ├── services/           # Healthcare business logic services
+│   │   └── utils/              # ApiError, ApiResponse, logger
+│   └── package.json            # Server dependencies & scripts
 │
-└── README.md
+├── .env.example                # Root environment template
+├── vercel.json                 # Vercel deployment configuration
+├── package.json                # Monorepo root workspace scripts
+└── README.md                   # Project documentation
 ```
 
 ---
 
-## Getting Started
+## 🛠️ Quick Start & Local Setup
 
 ### Prerequisites
+- **Node.js**: v18.0.0 or higher
+- **MongoDB**: Local community server (v6+) or MongoDB Atlas cluster
+- **npm**: v9.0.0 or higher
 
-- **Node.js** >= 18
-- **MongoDB** — local install or [MongoDB Atlas](https://www.mongodb.com/atlas)
-- **npm** >= 9
-
-### 1. Clone the Repository
+### 1. Installation
+Clone the repository and install all dependencies:
 
 ```bash
 git clone https://github.com/yogitharao08/hms.git
 cd hms
+npm run install:all
 ```
 
-### 2. Backend Setup
+### 2. Environment Configuration
+Copy `.env.example` templates to `.env`:
 
 ```bash
-cd server
-cp .env.example .env        # Create your .env file
-# Edit .env with your MongoDB URI and JWT secrets
-npm install
-npm run dev                  # Starts with nodemon on port 5000
+# Server configuration
+cp server/.env.example server/.env
+
+# Client configuration (optional for custom API endpoint)
+cp client/.env.example client/.env.local
 ```
 
-### 3. Frontend Setup
+Configure your MongoDB URI and secure JWT secrets in `server/.env`.
+
+### 3. Run Development Servers
+Start both backend and frontend concurrently:
 
 ```bash
-cd client
-npm install
-npm run dev                  # Starts Vite dev server on port 5173
+# Terminal 1 - Backend Server (Port 5000)
+npm run server
+
+# Terminal 2 - Frontend Client (Port 5173)
+npm run client
 ```
 
-### 4. Verify
-
-- Backend health: [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health)
-- Frontend app: [http://localhost:5173](http://localhost:5173)
+Access the application in your browser at `http://localhost:5173`.
 
 ---
 
-## Environment Variables
+## 🧪 Automated Testing & Verification Suite
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `NODE_ENV` | Environment mode | `development` |
-| `PORT` | Server port | `5000` |
-| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/hms` |
-| `JWT_SECRET` | JWT signing secret | *(required)* |
-| `JWT_EXPIRES_IN` | Access token expiry | `7d` |
-| `JWT_REFRESH_SECRET` | Refresh token secret | *(required)* |
-| `JWT_REFRESH_EXPIRES_IN` | Refresh token expiry | `30d` |
-| `CLIENT_URL` | Frontend origin for CORS | `http://localhost:5173` |
-| `LOG_LEVEL` | Logging level | `debug` |
+The repository contains an exhaustive automated test suite with **over 110 verification scripts** covering every clinical and operational module:
 
-> ⚠️ **Never commit `.env` files.** Use `.env.example` as a reference.
+```bash
+# Run Authentication & Security E2E Verification
+npm test
 
----
+# Run Operation Theatre (OT) Verification
+npm run test:ot
 
-## API Structure
+# Run Billing & Cashier E2E Verification
+npm run test:billing
 
-All APIs are versioned under `/api/v1/`.
+# Run Human Resources (HR) Verification
+npm run test:hr
 
-| Endpoint | Description | Phase |
-|----------|-------------|-------|
-| `GET /api/v1/health` | Health check | 1 ✅ |
-| `/api/v1/auth` | Authentication | 2 |
-| `/api/v1/users` | User management | 2 |
-| `/api/v1/patients` | Patient management | 3 |
-| `/api/v1/departments` | Departments | 4 |
-| `/api/v1/doctors` | Doctor management | 4 |
-| `/api/v1/appointments` | Scheduling | 4 |
-| `/api/v1/opd` | OPD workflow | 4 |
-| `/api/v1/ipd` | Inpatient management | 5 |
-| `/api/v1/beds` | Bed/ward management | 5 |
-| `/api/v1/pharmacy` | Pharmacy | 6 |
-| `/api/v1/laboratory` | Lab management | 6 |
-| `/api/v1/billing` | Billing & payments | 7 |
-| `/api/v1/insurance` | Insurance & claims | 7 |
-| `/api/v1/emr` | Medical records | 7 |
+# Run Laboratory Diagnostics Verification
+npm run test:lab
+
+# Run Nursing Station Verification
+npm run test:nurse
+
+# Run Pharmacy Management Verification
+npm run test:pharmacy
+
+# Run Radiology & Imaging Verification
+npm run test:radiology
+```
 
 ---
 
-## Authentication & RBAC
+## 🚢 Production Build & Hosting Readiness
 
-- JWT-based authentication with access + refresh tokens
-- Role-based access control with configurable permissions
-- Permission format: `resource:action` (e.g., `patients:create`)
+### 1. Build the Frontend
+```bash
+npm run build
+```
+This compiles and minifies the React 19 application into `client/dist`.
 
-### Supported Roles
+### 2. Unified Full-Stack Hosting (VPS / Container / PaaS)
+The Express server (`server/src/app.js`) is configured to serve the production build from `client/dist` on `/*` and API routes on `/api/v1/*` when co-located:
 
-Super Admin, Hospital Admin, Doctor, Nurse, Receptionist, Pharmacist, Lab Technician, Radiologist, Billing Staff, Insurance Staff, HR Staff, Inventory Staff, Blood Bank Staff, OT Staff, Ambulance Staff, Patient
+```bash
+# Run production server
+NODE_ENV=production npm start
+```
 
----
-
-## Development Commands
-
-| Command | Directory | Description |
-|---------|-----------|-------------|
-| `npm run dev` | `server/` | Start backend with hot-reload |
-| `npm start` | `server/` | Start backend (production) |
-| `npm run dev` | `client/` | Start frontend dev server |
-| `npm run build` | `client/` | Build frontend for production |
-| `npm run lint` | `client/` | Run ESLint |
-
----
-
-## Implementation Phases
-
-| Phase | Focus | Status |
-|-------|-------|--------|
-| 0 | Inspection & Architecture | ✅ |
-| 1 | Foundation & Infrastructure | ✅ |
-| 2 | Authentication & RBAC | 🔜 |
-| 3 | Patient Management | — |
-| 4 | Doctor, Department, Appointment, OPD | — |
-| 5 | IPD, Beds, Wards, Nursing | — |
-| 6 | Pharmacy & Laboratory | — |
-| 7 | Billing, Insurance, EMR | — |
-| 8 | Radiology, OT, Blood Bank, Inventory, HR, Admin | — |
-| 9 | Portals, Notifications, Reports, Security | — |
-| 10 | AI, Telemedicine, Analytics, Integrations, SaaS | — |
+### 3. Decoupled Static Hosting (Vercel / Netlify / Cloudflare Pages)
+- **Netlify / Cloudflare**: `client/public/_redirects` is pre-configured (`/* /index.html 200`) for seamless client-side SPA routing.
+- **Vercel**: `vercel.json` provides rewrite rules routing non-static requests to `index.html`.
+- Set `VITE_API_URL` in your hosting provider's environment variables pointing to your deployed backend API URL (e.g. `https://api.yourhospital.org/api/v1`).
 
 ---
 
-## Git Workflow
+## 🔒 Security & Compliance Standards
 
-- Branch: `main`
-- Remote: `https://github.com/yogitharao08/hms.git`
-- Use meaningful commit messages: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`
-
----
-
-## License
-
-ISC
+- **Zero Hardcoded Secrets**: All keys, database URIs, and credentials are strictly injected via environment variables.
+- **Protected Environment Files**: Root, client, and server `.gitignore` files safeguard all `.env` variants from accidental commits.
+- **Role-Based Access Control (RBAC)**: Enforced both on the backend (`verifyRole` middleware) and frontend (`RoleRoute` guards).
+- **Audit Trails**: Critical clinical and financial actions (refunds, surgery booking, sample accessioning, medication administration) automatically record immutable audit events with actor ID, IP address, and timestamp.
 
 ---
 
-*Built by GD*
+## 📄 License
+
+ISC License. Built for enterprise healthcare facilities and hospital management systems.

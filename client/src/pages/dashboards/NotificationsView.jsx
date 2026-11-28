@@ -337,16 +337,7 @@ export default function NotificationsView() {
             </button>
           )}
 
-          <button
-            onClick={handleRefresh}
-            className="btn btn--outline btn--sm"
-            disabled={refreshing || loading}
-            style={{ height: '38px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.45rem' }}
-          >
-            <RefreshCw size={15} className={refreshing ? 'spin-animation' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+                  </div>
       </div>
 
       {/* ─── Flash Toast Feedback ────────────────────────────────────────────── */}

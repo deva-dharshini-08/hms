@@ -18,17 +18,20 @@
  * 13. My Profile management
  */
 
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Role = require('../models/Role');
 const Department = require('../models/Department');
 const HospitalSetting = require('../models/HospitalSetting');
 const Appointment = require('../models/Appointment');
+const Leave = require('../models/Leave');
 const Bill = require('../models/Bill');
 const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
+const { STANDARD_DEPARTMENT_TEMPLATES } = require('../utils/staffRoleDepartmentConfig');
 
 function escapeRegex(text = '') {
   return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -624,20 +627,26 @@ class HospitalAdminController {
       const settings = await this._getOrCreateSettings(req);
       const hospitalId = settings._id;
 
-      // Ensure base default departments exist if hospital has 0 departments
-      const totalInHosp = await Department.countDocuments({ hospital: hospitalId });
-      if (totalInHosp === 0) {
-        const defaultDepts = [
-          { name: 'Cardiology', code: 'CARD', description: 'Cardiovascular and coronary care.', capacity: 35, hospital: hospitalId },
-          { name: 'Neurology', code: 'NEUR', description: 'Neurological and brain care.', capacity: 25, hospital: hospitalId },
-          { name: 'Orthopedics', code: 'ORTH', description: 'Musculoskeletal surgery and trauma recovery.', capacity: 40, hospital: hospitalId },
-          { name: 'Pediatrics', code: 'PEDI', description: 'Pediatric medicine and wellness.', capacity: 30, hospital: hospitalId },
-          { name: 'Radiology & Imaging', code: 'RADI', description: 'Diagnostic imaging and scan evaluations.', capacity: 20, hospital: hospitalId },
-          { name: 'Pathology & Laboratory', code: 'PATH', description: 'Clinical laboratory specimen testing.', capacity: 20, hospital: hospitalId },
-          { name: 'Emergency Medicine', code: 'EMER', description: '24/7 acute trauma and emergency triage.', capacity: 50, hospital: hospitalId },
-          { name: 'General Surgery', code: 'SURG', description: 'Elective and emergency surgical operations.', capacity: 30, hospital: hospitalId },
-        ];
-        await Department.insertMany(defaultDepts);
+      // Ensure standard core departments exist for this hospital
+      const existingDepts = await Department.find({ hospital: hospitalId }).select('code name');
+      const existingCodes = new Set(existingDepts.map((d) => (d.code || '').toUpperCase()));
+      const existingNames = new Set(existingDepts.map((d) => (d.name || '').trim().toLowerCase()));
+
+      const missingTemplates = STANDARD_DEPARTMENT_TEMPLATES.filter(
+        (tmpl) => !existingCodes.has(tmpl.code.toUpperCase()) && !existingNames.has(tmpl.name.trim().toLowerCase())
+      );
+
+      if (missingTemplates.length > 0) {
+        const toInsert = missingTemplates.map((tmpl) => ({
+          ...tmpl,
+          hospital: hospitalId,
+          isActive: true,
+        }));
+        try {
+          await Department.insertMany(toInsert, { ordered: false });
+        } catch {
+          // Ignore unique collision if concurrent insert occurs
+        }
       }
 
       const { search, status } = req.query;
@@ -2078,7 +2087,290 @@ class HospitalAdminController {
       next(error);
     }
   }
+
+  /**
+   * 14. Doctor & Staff Leave Approvals
+   * GET /api/v1/hospital-admin/leaves
+   */
+  async getAllLeaveRequests(req, res, next) {
+    try {
+      const {
+        status = 'all',
+        leaveType = 'all',
+        department = 'all',
+        search = '',
+        page = 1,
+        limit = 10,
+        sortBy = 'appliedAt',
+        sortOrder = 'desc',
+      } = req.query;
+
+      const filter = {};
+      if (req.user.hospital) {
+        filter.hospital = req.user.hospital;
+      }
+
+      if (status && status !== 'all') {
+        filter.status = status;
+      }
+      if (leaveType && leaveType !== 'all') {
+        filter.leaveType = leaveType;
+      }
+      if (department && department !== 'all') {
+        filter.department = department;
+      }
+
+      if (search && search.trim()) {
+        const term = search.trim();
+        filter.$or = [
+          { leaveId: { $regex: term, $options: 'i' } },
+          { reason: { $regex: term, $options: 'i' } },
+          { leaveType: { $regex: term, $options: 'i' } },
+        ];
+      }
+
+      const p = Math.max(1, parseInt(page, 10) || 1);
+      const l = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
+      const skip = (p - 1) * l;
+      const sortDirection = sortOrder.toLowerCase() === 'asc' ? 1 : -1;
+
+      const [leaves, totalCount] = await Promise.all([
+        Leave.find(filter)
+          .sort({ [sortBy]: sortDirection })
+          .skip(skip)
+          .limit(l)
+          .populate('doctor', 'firstName lastName email department specialization phone patientId')
+          .populate('reviewedBy', 'firstName lastName email roleName')
+          .lean(),
+        Leave.countDocuments(filter),
+      ]);
+
+      return ApiResponse.success(res, 'Hospital leave requests retrieved', {
+        leaves,
+        pagination: {
+          total: totalCount,
+          page: p,
+          limit: l,
+          totalPages: Math.ceil(totalCount / l) || 1,
+        },
+      });
+    } catch (error) {
+      logger.error('Error fetching hospital admin leaves:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/hospital-admin/leaves/:id
+   */
+  async getLeaveRequestById(req, res, next) {
+    try {
+      const { id } = req.params;
+      const isObjectId = mongoose.Types.ObjectId.isValid(id);
+      const filter = isObjectId ? { $or: [{ _id: id }, { leaveId: id }] } : { leaveId: id };
+
+      const leave = await Leave.findOne(filter)
+        .populate('doctor', 'firstName lastName email department specialization phone')
+        .populate('reviewedBy', 'firstName lastName email roleName')
+        .populate('conflictDetails.appointment', 'appointmentDate appointmentTime status reason patient')
+        .lean();
+
+      if (!leave) {
+        throw new ApiError(404, 'Leave request not found.');
+      }
+
+      return ApiResponse.success(res, 'Leave request retrieved successfully', leave);
+    } catch (error) {
+      logger.error('Error fetching leave by ID:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/v1/hospital-admin/leaves/:id/approve
+   */
+  async approveLeaveRequest(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { remarks = '' } = req.body;
+      const approverId = req.user._id;
+
+      const isObjectId = mongoose.Types.ObjectId.isValid(id);
+      const leave = await Leave.findOne(isObjectId ? { $or: [{ _id: id }, { leaveId: id }] } : { leaveId: id });
+
+      if (!leave) {
+        throw new ApiError(404, 'Leave request not found.');
+      }
+
+      // Self-approval prohibition: A doctor cannot approve their own leave request
+      if (approverId.toString() === leave.doctor.toString()) {
+        throw new ApiError(403, 'Unauthorized: Doctors cannot approve their own leave requests.');
+      }
+
+      if (leave.status !== 'Pending') {
+        throw new ApiError(400, `Cannot approve a leave request with status '${leave.status}'.`);
+      }
+
+      // Re-check appointment conflicts live before approval
+      const liveConflicts = await Appointment.find({
+        doctor: leave.doctor,
+        appointmentDate: { $gte: leave.startDate, $lte: leave.endDate },
+        status: { $in: ['Pending', 'Confirmed', 'Rescheduled', 'In-Progress', 'Waiting', 'Checked In'] },
+      }).lean();
+
+      leave.status = 'Approved';
+      leave.reviewedBy = approverId;
+      leave.reviewedAt = new Date();
+      leave.reviewerRemarks = remarks.trim();
+      leave.conflictingAppointmentsCount = liveConflicts.length;
+      await leave.save();
+
+      // Sync with Doctor blockedDates
+      const doctorUser = await User.findById(leave.doctor);
+      if (doctorUser) {
+        if (!Array.isArray(doctorUser.blockedDates)) {
+          doctorUser.blockedDates = [];
+        }
+
+        const curr = new Date(leave.startDate);
+        const end = new Date(leave.endDate);
+
+        while (curr <= end) {
+          const dateStr = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
+          if (!doctorUser.blockedDates.some((b) => b.date === dateStr)) {
+            doctorUser.blockedDates.push({
+              date: dateStr,
+              reason: `Approved Leave: ${leave.leaveType}`,
+              createdAt: new Date(),
+            });
+          }
+          curr.setDate(curr.getDate() + 1);
+        }
+        await doctorUser.save();
+      }
+
+      // Audit Log
+      await AuditLog.create({
+        user: approverId,
+        userEmail: req.user.email,
+        userRole: req.user.roleName || 'HOSPITAL_ADMIN',
+        action: 'APPROVE_LEAVE',
+        module: 'leave',
+        resourceId: leave.leaveId,
+        status: 'SUCCESS',
+        details: {
+          leaveId: leave.leaveId,
+          doctor: leave.doctor,
+          leaveType: leave.leaveType,
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          conflictingAppointmentsCount: liveConflicts.length,
+          reviewerRemarks: remarks.trim(),
+        },
+      });
+
+      // Notify Doctor
+      try {
+        const sStr = `${leave.startDate.getFullYear()}-${String(leave.startDate.getMonth() + 1).padStart(2, '0')}-${String(leave.startDate.getDate()).padStart(2, '0')}`;
+        const eStr = `${leave.endDate.getFullYear()}-${String(leave.endDate.getMonth() + 1).padStart(2, '0')}-${String(leave.endDate.getDate()).padStart(2, '0')}`;
+        await Notification.create({
+          recipient: leave.doctor,
+          title: 'Leave Request Approved',
+          message: `Your ${leave.leaveType} application (${leave.leaveId}) for ${sStr} to ${eStr} has been approved.${remarks ? ' Remarks: ' + remarks : ''}`,
+          type: 'leave',
+          module: 'leave',
+          priority: 'medium',
+          relatedId: leave._id,
+        });
+      } catch (notifErr) {
+        logger.warn('Non-fatal: Failed to send approval notification to doctor:', notifErr.message);
+      }
+
+      return ApiResponse.success(res, 'Leave request approved successfully and doctor availability synchronized', {
+        leave,
+        conflictsCount: liveConflicts.length,
+      });
+    } catch (error) {
+      logger.error('Error approving leave request:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/v1/hospital-admin/leaves/:id/reject
+   */
+  async rejectLeaveRequest(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { remarks } = req.body;
+      const approverId = req.user._id;
+
+      if (!remarks || !remarks.trim()) {
+        throw new ApiError(400, 'Rejection remarks/reason are required.');
+      }
+
+      const isObjectId = mongoose.Types.ObjectId.isValid(id);
+      const leave = await Leave.findOne(isObjectId ? { $or: [{ _id: id }, { leaveId: id }] } : { leaveId: id });
+
+      if (!leave) {
+        throw new ApiError(404, 'Leave request not found.');
+      }
+
+      // Self-rejection prohibition
+      if (approverId.toString() === leave.doctor.toString()) {
+        throw new ApiError(403, 'Unauthorized: Doctors cannot reject their own leave requests.');
+      }
+
+      if (leave.status !== 'Pending') {
+        throw new ApiError(400, `Cannot reject a leave request with status '${leave.status}'.`);
+      }
+
+      leave.status = 'Rejected';
+      leave.reviewedBy = approverId;
+      leave.reviewedAt = new Date();
+      leave.reviewerRemarks = remarks.trim();
+      await leave.save();
+
+      // Audit Log
+      await AuditLog.create({
+        user: approverId,
+        userEmail: req.user.email,
+        userRole: req.user.roleName || 'HOSPITAL_ADMIN',
+        action: 'REJECT_LEAVE',
+        module: 'leave',
+        resourceId: leave.leaveId,
+        status: 'SUCCESS',
+        details: {
+          leaveId: leave.leaveId,
+          doctor: leave.doctor,
+          leaveType: leave.leaveType,
+          reviewerRemarks: remarks.trim(),
+        },
+      });
+
+      // Notify Doctor
+      try {
+        await Notification.create({
+          recipient: leave.doctor,
+          title: 'Leave Request Rejected',
+          message: `Your ${leave.leaveType} application (${leave.leaveId}) has been rejected. Reason: ${remarks.trim()}`,
+          type: 'leave',
+          module: 'leave',
+          priority: 'high',
+          relatedId: leave._id,
+        });
+      } catch (notifErr) {
+        logger.warn('Non-fatal: Failed to send rejection notification to doctor:', notifErr.message);
+      }
+
+      return ApiResponse.success(res, 'Leave request rejected successfully', leave);
+    } catch (error) {
+      logger.error('Error rejecting leave request:', error);
+      next(error);
+    }
+  }
 }
+
 
 // Bind all methods to ensure proper `this` context
 const controller = new HospitalAdminController();

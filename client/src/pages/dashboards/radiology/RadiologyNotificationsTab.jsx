@@ -94,11 +94,7 @@ export default function RadiologyNotificationsTab({ _onNavigateTab }) {
               <span>Mark All Read</span>
             </button>
           )}
-          <button className="lab-btn lab-btn-secondary" onClick={fetchNotifications} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
+          </div>
       </div>
 
       {error && (

@@ -15,8 +15,10 @@ const Prescription = require('../models/Prescription');
 const LabReport = require('../models/LabReport');
 const RadiologyReport = require('../models/RadiologyReport');
 const Bill = require('../models/Bill');
+const Leave = require('../models/Leave');
 const Notification = require('../models/Notification');
 const ApiError = require('../utils/ApiError');
+const { buildLabReportPdf } = require('../services/labReportPdf.service');
 
 /**
  * 1. GET /api/v1/patient/dashboard-summary
@@ -358,6 +360,30 @@ exports.bookAppointment = async (req, res, next) => {
     const targetDate = new Date(appointmentDate);
     targetDate.setUTCHours(0, 0, 0, 0);
 
+    // Check if doctor is on approved leave
+    const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 0, 0, 0, 0);
+    const dayEnd = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 23, 59, 59, 999);
+    const doctorLeave = await Leave.findOne({
+      doctor: doctorId,
+      status: 'Approved',
+      startDate: { $lte: dayEnd },
+      endDate: { $gte: dayStart },
+    });
+    if (doctorLeave) {
+      return next(
+        new ApiError(400, `Dr. ${doctor.firstName} ${doctor.lastName} is on approved leave (${doctorLeave.leaveType}) on this date. Please choose another date or doctor.`)
+      );
+    }
+
+    // Check if doctor blocked this date
+    const dateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+    const isBlocked = (doctor.blockedDates || []).some((b) => b.date === dateStr);
+    if (isBlocked) {
+      return next(
+        new ApiError(400, `Dr. ${doctor.firstName} ${doctor.lastName} is unavailable on the selected date. Please choose another date.`)
+      );
+    }
+
     // Check if slot is already occupied
     const existingSlot = await Appointment.findOne({
       doctor: doctorId,
@@ -581,9 +607,15 @@ exports.getPrescriptionById = async (req, res, next) => {
  */
 exports.getLabReports = async (req, res, next) => {
   try {
-    const labReports = await LabReport.find({ patient: req.user._id })
+    // Only return reports that are verified/completed AND published to patient portal
+    const labReports = await LabReport.find({
+      patient: req.user._id,
+      status: { $in: ['Verified', 'Completed'] },
+      $or: [{ isPublished: true }, { reportStatus: 'Published' }],
+    })
       .populate('doctor', 'firstName lastName specialization')
-      .sort({ testDate: -1 });
+      .populate('verifiedBy', 'firstName lastName')
+      .sort({ publishedAt: -1, verifiedAt: -1, testDate: -1 });
 
     res.status(200).json({
       success: true,
@@ -597,23 +629,130 @@ exports.getLabReports = async (req, res, next) => {
 
 /**
  * 14. GET /api/v1/patient/lab-reports/:id
- * Retrieve a single lab report
+ * Retrieve a single lab report (Strictly checks patient ownership and publication status)
  */
 exports.getLabReportById = async (req, res, next) => {
   try {
     const labReport = await LabReport.findOne({
       _id: req.params.id,
       patient: req.user._id,
-    }).populate('doctor', 'firstName lastName specialization');
+    })
+      .populate('patient', 'firstName lastName dateOfBirth gender phone address')
+      .populate('doctor', 'firstName lastName specialization department')
+      .populate('verifiedBy', 'firstName lastName');
 
     if (!labReport) {
       return next(new ApiError(404, 'Lab report not found or you do not have permission to view it.'));
+    }
+
+    if (!labReport.isPublished && labReport.reportStatus !== 'Published') {
+      return next(
+        new ApiError(403, 'This diagnostic investigation is undergoing clinical review and has not yet been published to the patient portal.')
+      );
     }
 
     res.status(200).json({
       success: true,
       data: labReport,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 14b. GET /api/v1/patient/lab-reports/:id/download
+ * Download official binary PDF for authenticated patient's published report
+ */
+exports.downloadLabReportPdf = async (req, res, next) => {
+  try {
+    const report = await LabReport.findOne({
+      _id: req.params.id,
+      patient: req.user._id,
+    })
+      .populate('patient', 'firstName lastName dateOfBirth gender phone address')
+      .populate('doctor', 'firstName lastName specialization department')
+      .populate('verifiedBy', 'firstName lastName')
+      .populate('processedBy', 'firstName lastName');
+
+    if (!report) {
+      return next(new ApiError(404, 'Diagnostic report not found or unauthorized.'));
+    }
+
+    if (!report.isPublished && report.reportStatus !== 'Published') {
+      return next(new ApiError(403, 'This report has not yet been published to the patient portal.'));
+    }
+
+    const buffer = buildLabReportPdf(report);
+
+    // Record Access Audit
+    report.accessAudit = report.accessAudit || [];
+    report.accessAudit.push({
+      action: 'DOWNLOAD',
+      userId: req.user._id,
+      userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || 'Patient',
+      userRole: 'PATIENT',
+      timestamp: new Date(),
+      ipAddress: req.ip || '',
+      userAgent: req.get('user-agent') || '',
+      version: report.version || 1,
+    });
+    await report.save();
+
+    const filename = `LabReport-${report.requestId || report.reportNumber || 'Report'}-v${report.version || 1}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.send(buffer);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 14c. GET /api/v1/patient/lab-reports/:id/preview
+ * Inline stream of official binary PDF for authenticated patient's published report
+ */
+exports.previewLabReportPdf = async (req, res, next) => {
+  try {
+    const report = await LabReport.findOne({
+      _id: req.params.id,
+      patient: req.user._id,
+    })
+      .populate('patient', 'firstName lastName dateOfBirth gender phone address')
+      .populate('doctor', 'firstName lastName specialization department')
+      .populate('verifiedBy', 'firstName lastName')
+      .populate('processedBy', 'firstName lastName');
+
+    if (!report) {
+      return next(new ApiError(404, 'Diagnostic report not found or unauthorized.'));
+    }
+
+    if (!report.isPublished && report.reportStatus !== 'Published') {
+      return next(new ApiError(403, 'This report has not yet been published to the patient portal.'));
+    }
+
+    const buffer = buildLabReportPdf(report);
+
+    // Record Access Audit
+    report.accessAudit = report.accessAudit || [];
+    report.accessAudit.push({
+      action: 'PREVIEW',
+      userId: req.user._id,
+      userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || 'Patient',
+      userRole: 'PATIENT',
+      timestamp: new Date(),
+      ipAddress: req.ip || '',
+      userAgent: req.get('user-agent') || '',
+      version: report.version || 1,
+    });
+    await report.save();
+
+    const filename = `LabReport-${report.requestId || report.reportNumber || 'Report'}-v${report.version || 1}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.send(buffer);
   } catch (error) {
     next(error);
   }

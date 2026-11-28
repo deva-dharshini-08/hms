@@ -16,7 +16,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
-import { useTheme } from '../../context/useTheme';
 import { authService } from '../../services/auth.service';
 import {
   Heart,
@@ -35,8 +34,6 @@ import {
   RotateCcw,
   X,
   ShieldCheck,
-  Sun,
-  Moon,
 } from 'lucide-react';
 
 const HOSPITAL_DEPARTMENTS = [
@@ -64,7 +61,6 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated, loading: authLoading, login } = useAuth();
-  const { effectiveTheme, setTheme } = useTheme();
 
   const [rememberMe, setRememberMe] = useState(() => {
     return Boolean(localStorage.getItem('hms_remember_email'));
@@ -78,6 +74,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Account Status & Rejection States
   const [accountStatus, setAccountStatus] = useState(null); // 'PENDING_VERIFICATION' | 'UNDER_REVIEW' | 'REJECTED'
@@ -123,23 +120,47 @@ export default function LoginPage() {
   const successMessage = location.state?.message;
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
     setError('');
+    setFieldErrors((prev) => ({ ...prev, [name]: '' }));
     setAccountStatus(null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    if (loading) return; // Prevent duplicate concurrent submissions
+
     setError('');
+    setFieldErrors({});
     setAccountStatus(null);
     setRejectionReason('');
 
+    const trimmedEmail = formData.email.trim();
+    if (!trimmedEmail) {
+      setFieldErrors({ email: 'Email address is required.' });
+      setError('Email address is required.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setFieldErrors({ email: 'Please enter a valid email address (e.g., name@hospital.org).' });
+      setError('Please enter a valid email address (e.g., name@hospital.org).');
+      return;
+    }
+    if (!formData.password) {
+      setFieldErrors({ password: 'Password is required.' });
+      setError('Password is required.');
+      return;
+    }
+
+    setLoading(true);
+
     try {
-      const payload = await authService.login(formData.email.trim(), formData.password);
+      const payload = await authService.login(trimmedEmail, formData.password);
       if (payload && payload.user) {
         if (rememberMe) {
-          localStorage.setItem('hms_remember_email', formData.email.trim());
+          localStorage.setItem('hms_remember_email', trimmedEmail);
         } else {
           localStorage.removeItem('hms_remember_email');
         }
@@ -155,7 +176,34 @@ export default function LoginPage() {
         setError('Login failed: Invalid server response.');
       }
     } catch (err) {
-      const msg = err.message || err.response?.data?.message || 'Invalid email or password.';
+      const rawErrors = err.errors || err.response?.data?.errors;
+      if (Array.isArray(rawErrors) && rawErrors.length > 0) {
+        const newFieldErrors = {};
+        rawErrors.forEach((errItem) => {
+          const field = errItem.field || errItem.path || errItem.param;
+          if (field) {
+            newFieldErrors[field] = errItem.message || errItem.msg;
+          }
+        });
+        setFieldErrors(newFieldErrors);
+      }
+
+      const fieldError = Array.isArray(rawErrors) && rawErrors.length > 0
+        ? rawErrors.map((e) => e.message || e.msg || e.detail).filter(Boolean).join('. ')
+        : null;
+
+      let msg = fieldError || (err.message && err.message !== 'Validation failed' ? err.message : null) || err.response?.data?.message || 'Invalid email or password.';
+
+      if (msg === 'Validation failed') {
+        msg = 'Please enter a valid email address and password.';
+      }
+
+      if (err.code === 'ECONNABORTED' || (typeof msg === 'string' && msg.toLowerCase().includes('timeout'))) {
+        msg = 'Connection to the server timed out. Please check that the server is running.';
+      } else if (typeof msg === 'string' && msg.toLowerCase().includes('network error')) {
+        msg = 'Unable to connect to the server. Please check your network connection and server status.';
+      }
+
       const lower = msg.toLowerCase();
 
       if (lower.includes('under review')) {
@@ -278,7 +326,7 @@ export default function LoginPage() {
       <div className="hms-split-page__left">
         <div className="hms-split-card">
           {/* HMS BRAND HEADER */}
-          <div className="hms-split-card__brand" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="hms-split-card__brand">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
               <div className="hms-split-card__logo">
                 <Heart size={24} strokeWidth={2.5} />
@@ -288,20 +336,6 @@ export default function LoginPage() {
                 <div className="hms-split-card__brand-sub">Hospital Management System</div>
               </div>
             </div>
-            <button
-              type="button"
-              className="topbar__theme-toggle-btn"
-              onClick={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')}
-              title={effectiveTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={effectiveTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              style={{ width: '36px', height: '36px' }}
-            >
-              {effectiveTheme === 'dark' ? (
-                <Sun size={18} className="topbar__theme-icon topbar__theme-icon--sun" />
-              ) : (
-                <Moon size={18} className="topbar__theme-icon topbar__theme-icon--moon" />
-              )}
-            </button>
           </div>
 
           {/* TITLE & DESCRIPTION */}
@@ -462,14 +496,21 @@ export default function LoginPage() {
                   id="email"
                   name="email"
                   type="email"
-                  className="form-input"
+                  className={`form-input ${fieldErrors.email ? 'form-input--error' : ''}`}
                   placeholder="Enter your email address"
                   value={formData.email}
                   onChange={handleChange}
+                  disabled={loading}
                   required
                   autoComplete="email"
+                  style={fieldErrors.email ? { borderColor: '#ef4444' } : {}}
                 />
               </div>
+              {fieldErrors.email && (
+                <span style={{ color: '#ef4444', fontSize: '0.78rem', marginTop: '0.35rem', display: 'block' }}>
+                  {fieldErrors.email}
+                </span>
+              )}
             </div>
 
             {/* PASSWORD */}
@@ -482,12 +523,14 @@ export default function LoginPage() {
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  className="form-input"
+                  className={`form-input ${fieldErrors.password ? 'form-input--error' : ''}`}
                   placeholder="Enter your password"
                   value={formData.password}
                   onChange={handleChange}
+                  disabled={loading}
                   required
                   autoComplete="current-password"
+                  style={fieldErrors.password ? { borderColor: '#ef4444' } : {}}
                 />
                 <button
                   type="button"
@@ -498,6 +541,11 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              {fieldErrors.password && (
+                <span style={{ color: '#ef4444', fontSize: '0.78rem', marginTop: '0.35rem', display: 'block' }}>
+                  {fieldErrors.password}
+                </span>
+              )}
             </div>
 
             {/* REMEMBER ME & FORGOT PASSWORD */}

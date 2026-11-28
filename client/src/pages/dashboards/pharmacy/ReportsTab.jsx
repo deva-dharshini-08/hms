@@ -84,15 +84,6 @@ export default function ReportsTab({ onNavigateTab: _onNavigateTab }) {
           <button
             type="button"
             className="pharm-btn pharm-btn--secondary"
-            onClick={fetchReports}
-            disabled={loading}
-          >
-            <RefreshCw size={16} className={loading ? 'rec-spin' : ''} />
-            <span>Refresh Reports</span>
-          </button>
-          <button
-            type="button"
-            className="pharm-btn pharm-btn--secondary"
             onClick={() => window.print()}
           >
             <Printer size={16} />

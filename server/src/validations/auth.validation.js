@@ -25,7 +25,8 @@ const validate = (validations) => {
       message: err.msg,
     }));
 
-    return next(new ApiError(400, 'Validation failed', formattedErrors));
+    const primaryMessage = formattedErrors[0]?.message || 'Validation failed';
+    return next(new ApiError(400, primaryMessage, formattedErrors));
   };
 };
 

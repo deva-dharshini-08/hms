@@ -14,7 +14,8 @@ const corsOptions = require('./config/cors');
 const logger = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
 const ApiError = require('./utils/ApiError');
-const routes = require('./routes');
+const routesModule = require('./routes/index');
+const routes = typeof routesModule === 'function' ? routesModule : routesModule?.default;
 
 const app = express();
 

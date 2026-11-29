@@ -513,7 +513,10 @@ function buildLabReportPdf(reportData) {
  * Save report PDF to secure disk directory and return file metadata
  */
 async function saveReportPdfToDisk(reportId, reportData, version = 1) {
-  const uploadDir = path.join(__dirname, '../../uploads/reports');
+  const os = require('os');
+  const uploadDir = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'hms-uploads', 'reports')
+    : path.join(__dirname, '../../uploads/reports');
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }

@@ -14,6 +14,7 @@ const corsOptions = require('./config/cors');
 const logger = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
 const ApiError = require('./utils/ApiError');
+const connectDB = require('./config/db');
 const routesModule = require('./routes/index');
 const routes = typeof routesModule === 'function' ? routesModule : routesModule?.default;
 
@@ -36,6 +37,25 @@ app.use((req, res, next) => {
 });
 
 // ─── API Routes ──────────────────────────────────────────────────
+if (typeof routes !== 'function') {
+  console.error('❌ Invalid routes export in app.js:', typeof routesModule, Object.keys(routesModule || {}));
+}
+
+// Ensure MongoDB is connected for database-dependent API requests (skip health checks)
+const ensureDbConnected = async (req, res, next) => {
+  if (req.path === '/health' || req.path === '/v1/health') {
+    return next();
+  }
+  try {
+    await connectDB();
+    return next();
+  } catch (err) {
+    logger.error('Database connection unavailable for request:', err.message);
+    return next(new ApiError(503, 'Database service is temporarily unavailable. Please try again in a few moments.'));
+  }
+};
+
+app.use('/api', ensureDbConnected);
 app.use('/api/v1', routes);
 app.use('/api', routes);
 

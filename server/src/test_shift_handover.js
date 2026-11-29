@@ -2,7 +2,7 @@
  * Automated Verification Test for Shift Handover (SBAR Clinical Tool)
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const http = require('http');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');

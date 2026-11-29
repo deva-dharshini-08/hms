@@ -19,7 +19,7 @@
  * 14. Data integrity, no negative values, no NaN
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const RadiologyReport = require('./models/RadiologyReport');
 const RadiologyEquipment = require('./models/RadiologyEquipment');

@@ -7,7 +7,7 @@
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-require('dotenv').config({ path: '.env' });
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_jwt_secret_dev_mode_only_change_in_prod';
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/hms';

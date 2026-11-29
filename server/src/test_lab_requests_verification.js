@@ -13,7 +13,7 @@
  * 9. RBAC permission checks
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const LabReport = require('./models/LabReport');
 const LabTest = require('./models/LabTest');

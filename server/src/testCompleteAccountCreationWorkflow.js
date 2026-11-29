@@ -18,7 +18,7 @@
  * 12. Existing login, portal redirects, patient records, and account permissions continue to work.
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const http = require('http');
 const mongoose = require('mongoose');
 

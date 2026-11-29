@@ -1,7 +1,7 @@
 const assert = require('assert');
 const http = require('http');
 const mongoose = require('mongoose');
-require('dotenv').config({ path: './.env' });
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 
 const API_BASE = 'http://localhost:5000/api/v1';
 

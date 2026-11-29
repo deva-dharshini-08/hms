@@ -8,14 +8,15 @@
 const path = require('path');
 const fs = require('fs');
 
-// Attempt to load .env from current directory, or fallback to server/.env relative to this file
-const localEnvPath = path.resolve(process.cwd(), '.env');
+// Load server/.env first so configuration is consistent regardless of working directory,
+// with fallback to process.cwd()/.env or default dotenv resolution.
 const serverEnvPath = path.resolve(__dirname, '../../.env');
+const localEnvPath = path.resolve(process.cwd(), '.env');
 
-if (fs.existsSync(localEnvPath)) {
-  require('dotenv').config({ path: localEnvPath });
-} else if (fs.existsSync(serverEnvPath)) {
+if (fs.existsSync(serverEnvPath)) {
   require('dotenv').config({ path: serverEnvPath });
+} else if (fs.existsSync(localEnvPath)) {
+  require('dotenv').config({ path: localEnvPath });
 } else {
   require('dotenv').config();
 }

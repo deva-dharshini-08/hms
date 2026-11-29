@@ -36,71 +36,26 @@ const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 
-// Simulated in-memory bed store for wards/rooms/beds (persisted during server runtime)
+// Baseline physical bed inventory (Infrastructure defaults - all available upon clean start)
 const DEFAULT_BEDS = [
   { id: 'B-101', ward: 'General Medical Ward A', room: 'Room 101', bedNumber: 'Bed 1', type: 'Standard', status: 'Available', floor: '1st Floor' },
-  { id: 'B-102', ward: 'General Medical Ward A', room: 'Room 101', bedNumber: 'Bed 2', type: 'Standard', status: 'Occupied', patientName: 'Arthur Dent', doctorName: 'Dr. Sarah Jenkins', floor: '1st Floor' },
+  { id: 'B-102', ward: 'General Medical Ward A', room: 'Room 101', bedNumber: 'Bed 2', type: 'Standard', status: 'Available', floor: '1st Floor' },
   { id: 'B-103', ward: 'General Medical Ward A', room: 'Room 102', bedNumber: 'Bed 1', type: 'Standard', status: 'Available', floor: '1st Floor' },
-  { id: 'B-104', ward: 'General Medical Ward A', room: 'Room 102', bedNumber: 'Bed 2', type: 'Standard', status: 'Maintenance', floor: '1st Floor' },
+  { id: 'B-104', ward: 'General Medical Ward A', room: 'Room 102', bedNumber: 'Bed 2', type: 'Standard', status: 'Available', floor: '1st Floor' },
   { id: 'B-201', ward: 'Surgical Care Ward B', room: 'Room 201', bedNumber: 'Bed 1', type: 'Semi-Private', status: 'Available', floor: '2nd Floor' },
-  { id: 'B-202', ward: 'Surgical Care Ward B', room: 'Room 201', bedNumber: 'Bed 2', type: 'Semi-Private', status: 'Reserved', patientName: 'Elena Rostova', doctorName: 'Dr. Marcus Brody', floor: '2nd Floor' },
+  { id: 'B-202', ward: 'Surgical Care Ward B', room: 'Room 201', bedNumber: 'Bed 2', type: 'Semi-Private', status: 'Available', floor: '2nd Floor' },
   { id: 'B-203', ward: 'Surgical Care Ward B', room: 'Room 202', bedNumber: 'Bed 1', type: 'Private', status: 'Available', floor: '2nd Floor' },
-  { id: 'B-301', ward: 'ICU & Critical Care', room: 'ICU-1', bedNumber: 'Bed 1', type: 'Critical Care', status: 'Occupied', patientName: 'David Kim', doctorName: 'Dr. Sarah Jenkins', floor: '3rd Floor' },
+  { id: 'B-301', ward: 'ICU & Critical Care', room: 'ICU-1', bedNumber: 'Bed 1', type: 'Critical Care', status: 'Available', floor: '3rd Floor' },
   { id: 'B-302', ward: 'ICU & Critical Care', room: 'ICU-1', bedNumber: 'Bed 2', type: 'Critical Care', status: 'Available', floor: '3rd Floor' },
   { id: 'B-401', ward: 'Maternity & Pediatric Wing', room: 'Room 401', bedNumber: 'Bed 1', type: 'Deluxe', status: 'Available', floor: '4th Floor' },
-  { id: 'B-402', ward: 'Maternity & Pediatric Wing', room: 'Room 401', bedNumber: 'Bed 2', type: 'Standard', status: 'Occupied', patientName: 'Clara Oswald', doctorName: 'Dr. Robert Chen', floor: '4th Floor' },
+  { id: 'B-402', ward: 'Maternity & Pediatric Wing', room: 'Room 401', bedNumber: 'Bed 2', type: 'Standard', status: 'Available', floor: '4th Floor' },
   { id: 'B-403', ward: 'Maternity & Pediatric Wing', room: 'Room 402', bedNumber: 'Bed 1', type: 'Standard', status: 'Available', floor: '4th Floor' },
 ];
 
 let liveBeds = [...DEFAULT_BEDS];
-let admissionsStore = [
-  {
-    id: 'ADM-2026-001',
-    patientName: 'Arthur Dent',
-    patientId: 'HMS-P-9021',
-    doctorName: 'Dr. Sarah Jenkins',
-    department: 'Cardiology',
-    ward: 'General Medical Ward A',
-    room: 'Room 101',
-    bedNumber: 'Bed 2',
-    admissionType: 'Emergency',
-    admissionDate: new Date(Date.now() - 86400000).toISOString(),
-    status: 'Admitted',
-    emergencyContact: 'Trillian McMillan (+1 555-0199)',
-  },
-  {
-    id: 'ADM-2026-002',
-    patientName: 'David Kim',
-    patientId: 'HMS-P-4402',
-    doctorName: 'Dr. Sarah Jenkins',
-    department: 'Critical Care',
-    ward: 'ICU & Critical Care',
-    room: 'ICU-1',
-    bedNumber: 'Bed 1',
-    admissionType: 'Elective Transfer',
-    admissionDate: new Date(Date.now() - 43200000).toISOString(),
-    status: 'Admitted',
-    emergencyContact: 'Grace Kim (+1 555-0244)',
-  },
-];
-
-let opdQueueStore = [
-  { tokenNumber: 'T-101', patientName: 'Eleanor Vance', patientId: 'HMS-P-1001', doctorName: 'Dr. Sarah Jenkins', department: 'Cardiology', time: '09:00 AM', priority: 'Normal', status: 'Completed', waitTime: '0 min' },
-  { tokenNumber: 'T-102', patientName: 'Thomas Anderson', patientId: 'HMS-P-1002', doctorName: 'Dr. Sarah Jenkins', department: 'Cardiology', time: '09:30 AM', priority: 'Urgent', status: 'Serving', waitTime: '5 min' },
-  { tokenNumber: 'T-103', patientName: 'Rachel Green', patientId: 'HMS-P-1003', doctorName: 'Dr. Sarah Jenkins', department: 'Cardiology', time: '10:00 AM', priority: 'Normal', status: 'Waiting', waitTime: '15 min' },
-  { tokenNumber: 'T-104', patientName: 'James Holden', patientId: 'HMS-P-1004', doctorName: 'Dr. Robert Chen', department: 'Pediatrics', time: '10:15 AM', priority: 'Emergency', status: 'Waiting', waitTime: '2 min' },
-  { tokenNumber: 'T-105', patientName: 'Sarah Connor', patientId: 'HMS-P-1005', doctorName: 'Dr. Robert Chen', department: 'Pediatrics', time: '10:45 AM', priority: 'Normal', status: 'Waiting', waitTime: '25 min' },
-  { tokenNumber: 'T-106', patientName: 'Bruce Wayne', patientId: 'HMS-P-1006', doctorName: 'Dr. Marcus Brody', department: 'Orthopedics', time: '11:00 AM', priority: 'Normal', status: 'Skipped', waitTime: '—' },
-];
-
-// Module-scoped in-memory store for fallback/fast synchronization
-let receptionNotificationsStore = [
-  { id: '1', type: 'Queue', category: 'queue', title: 'Urgent OPD Token Added', message: 'Token T-104 (Emergency priority) added to Dr. Robert Chen queue.', time: '5 mins ago', isRead: false, read: false },
-  { id: '2', type: 'Appointment', category: 'appointments', title: 'New Appointment Scheduled', message: 'Patient Eleanor Vance confirmed for Cardiology at 02:00 PM.', time: '20 mins ago', isRead: false, read: false },
-  { id: '3', type: 'Admission', category: 'admission', title: 'Bed Allocated in Ward A', message: 'Bed B-102 assigned to Arthur Dent for observation.', time: '1 hour ago', isRead: true, read: true },
-  { id: '4', type: 'Billing', category: 'billing', title: 'Desk Payment Collected', message: 'Invoice INV-2026-004 paid ($150.00 via Cash at Desk).', time: '2 hours ago', isRead: true, read: true },
-  { id: '5', type: 'System', category: 'system', title: 'Front Desk Shift Opened', message: 'Shift started successfully by receptionist console.', time: '4 hours ago', isRead: true, read: true },
-];
+let admissionsStore = [];
+let opdQueueStore = [];
+let receptionNotificationsStore = [];
 
 class ReceptionController {
   /**
@@ -6730,9 +6685,12 @@ class ReceptionController {
   }
 
   /**
-   * Seed initial diverse reception notifications if DB is empty
+   * Seed initial diverse reception notifications if DB is empty (Development only)
    */
   async _seedInitialReceptionNotifications(userId, branch = 'MAIN-01') {
+    if (process.env.NODE_ENV === 'production' || process.env.DISABLE_DEMO_SEED === 'true') {
+      return;
+    }
     try {
       const initialSeed = [
         {

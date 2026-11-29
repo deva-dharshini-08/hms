@@ -29,8 +29,12 @@ const requiredVars = [
 // Validate required environment variables on startup
 const missing = requiredVars.filter((key) => !process.env[key]);
 if (missing.length > 0) {
-  console.error(`❌ Missing required environment variables: ${missing.join(', ')}`);
+  const msg = `Missing required environment variables: ${missing.join(', ')}`;
+  console.error(`❌ ${msg}`);
   console.error('   Please check your .env file. See .env.example for reference.');
+  if (process.env.VERCEL) {
+    throw new Error(msg);
+  }
   process.exit(1);
 }
 
@@ -42,7 +46,10 @@ const env = {
   isProd: process.env.NODE_ENV === 'production',
 
   // MongoDB
-  mongodbUri: process.env.MONGODB_URI,
+  mongodbUri:
+    process.env.NODE_ENV === 'test'
+      ? (process.env.MONGODB_TEST_URI || 'mongodb://127.0.0.1:27017/hms_test')
+      : (process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/hms'),
 
   // JWT
   jwtSecret: process.env.JWT_SECRET,

@@ -30,10 +30,10 @@ export default function PurchaseOrdersTab({ onNavigateTab: _onNavigateTab }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // New PO State
-  const [supplierName, setSupplierName] = useState('Apex Pharma Distributors');
+  const [supplierName, setSupplierName] = useState('');
   const [expectedDate, setExpectedDate] = useState('');
   const [orderItems, setOrderItems] = useState([
-    { medicineName: 'Metformin Hydrochloride 500mg', quantity: 100, unitPrice: 9.00 },
+    { medicineName: '', quantity: 1, unitPrice: 0 },
   ]);
   const [discount, setDiscount] = useState('0');
   const [notes, setNotes] = useState('');

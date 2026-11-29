@@ -923,11 +923,11 @@ let medicinesStore = [...INITIAL_MEDICINES];
 let batchesStore = [...INITIAL_BATCHES];
 let suppliersStore = [...INITIAL_SUPPLIERS];
 let purchaseOrdersStore = [...INITIAL_PURCHASE_ORDERS];
-let dispensationsStore = [...INITIAL_DISPENSATIONS];
-let returnsStore = [...INITIAL_RETURNS];
-let adjustmentsStore = [...INITIAL_ADJUSTMENTS];
+let dispensationsStore = [];
+let returnsStore = [];
+let adjustmentsStore = [];
 let stockMovementsStore = [...INITIAL_STOCK_MOVEMENTS];
-let prescriptionsStore = JSON.parse(JSON.stringify(INITIAL_PRESCRIPTIONS));
+let prescriptionsStore = [];
 const INITIAL_BILLS = [
   {
     id: 'INV-PHARM-2026-001',
@@ -1265,7 +1265,7 @@ const INITIAL_BILLS = [
   },
 ];
 
-let billsStore = JSON.parse(JSON.stringify(INITIAL_BILLS));
+let billsStore = [];
 
 function enrichPrescriptionWithStockCheck(p) {
   const now = new Date();
@@ -1412,13 +1412,7 @@ function mapDbPrescriptionToDto(p) {
   };
 }
 
-let pharmacyNotificationsStore = [
-  { id: '1', type: 'Low Stock', category: 'low-stock', title: 'Critical Stock: Insulin Glargine', message: 'Current stock is 0 units. Reorder level: 20. Immediate requisition advised.', time: '10 mins ago', isRead: false, read: false },
-  { id: '2', type: 'Expiry', category: 'expiry', title: 'Batch Expiring Soon: Atorvastatin (LIP-4102)', message: 'Batch LIP-4102 expires in less than 30 days. Prioritize dispensing or supplier return.', time: '35 mins ago', isRead: false, read: false },
-  { id: '3', type: 'Prescription', category: 'prescriptions', title: 'New Stat Prescription Order', message: 'Attending Dr. Sarah Jenkins posted an urgent prescription for Eleanor Vance.', time: '1 hour ago', isRead: false, read: false },
-  { id: '4', type: 'Purchase', category: 'purchase', title: 'PO-2026-101 Dispatched by Apex Pharma', message: 'Carrier estimated delivery on 20 Sep 2026. Tracking verified.', time: '3 hours ago', isRead: true, read: true },
-  { id: '5', type: 'System', category: 'system', title: 'Pharmacy Night Shift Closed', message: 'End of shift reconciliation completed. All narcotics vaults locked.', time: '6 hours ago', isRead: true, read: true },
-];
+let pharmacyNotificationsStore = [];
 
 class PharmacyController {
   // ─── 1. Dashboard & KPIs ───────────────────────────────────────────────
@@ -1488,39 +1482,10 @@ class PharmacyController {
         logger.warn('Could not query Prescription DB for metrics:', dbErr.message);
       }
 
-      // If database has no active prescriptions yet, provide the active seed clinical orders
+      // If database has no active prescriptions yet, keep empty list (zero fake records)
       if (recentPrescriptions.length === 0) {
-        recentPrescriptions = [
-          {
-            id: 'rx-mock-01',
-            prescriptionId: 'RX-2026-891',
-            patient: 'Eleanor Vance',
-            patientId: 'HMS-P-1001',
-            doctor: 'Dr. Sarah Jenkins',
-            date: new Date().toLocaleDateString(),
-            items: 2,
-            medications: [
-              { name: 'Amoxicillin & Clavulanate', dosage: '625 mg', frequency: 'TID', duration: '5 days', instructions: 'After meals' },
-              { name: 'Pantoprazole Sodium', dosage: '40 mg', frequency: 'OD', duration: '14 days', instructions: 'Before breakfast' },
-            ],
-            status: 'Pending',
-          },
-          {
-            id: 'rx-mock-02',
-            prescriptionId: 'RX-2026-892',
-            patient: 'Thomas Anderson',
-            patientId: 'HMS-P-1002',
-            doctor: 'Dr. Robert Chen',
-            date: new Date().toLocaleDateString(),
-            items: 1,
-            medications: [
-              { name: 'Paracetamol / Acetaminophen', dosage: '650 mg', frequency: 'PRN', duration: '3 days', instructions: 'Every 6 hours if fever > 38C' },
-            ],
-            status: 'Pending',
-          },
-        ];
-        totalPrescriptionsToday = recentPrescriptions.length;
-        pendingDispensing = recentPrescriptions.length;
+        totalPrescriptionsToday = 0;
+        pendingDispensing = 0;
       }
 
       // 2. Batch-Level Expiry Calculations (Card 3, Card 4, Section 7)
@@ -6177,26 +6142,7 @@ class PharmacyController {
               read: !!n.isRead,
             }));
           } else {
-            // Seed MongoDB with initial pharmacy operational alerts for this user
-            const initialSeed = [
-              { recipient: userId, type: 'system', title: 'Critical Stock: Insulin Glargine', message: 'Current stock is 0 units. Reorder level: 20. Immediate requisition advised.', isRead: false },
-              { recipient: userId, type: 'system', title: 'Batch Expiring Soon: Atorvastatin (LIP-4102)', message: 'Batch LIP-4102 expires in less than 30 days. Prioritize dispensing or supplier return.', isRead: false },
-              { recipient: userId, type: 'appointment', title: 'New Stat Prescription Order', message: 'Attending Dr. Sarah Jenkins posted an urgent prescription for Eleanor Vance.', isRead: false },
-              { recipient: userId, type: 'billing', title: 'PO-2026-101 Dispatched by Apex Pharma', message: 'Carrier estimated delivery on 20 Sep 2026. Tracking verified.', isRead: true },
-              { recipient: userId, type: 'system', title: 'Pharmacy Night Shift Closed', message: 'End of shift reconciliation completed. All narcotics vaults locked.', isRead: true },
-            ];
-            const created = await Notification.insertMany(initialSeed);
-            notifications = created.map((n) => ({
-              id: n._id.toString(),
-              _id: n._id.toString(),
-              type: n.type ? n.type.charAt(0).toUpperCase() + n.type.slice(1) : 'System',
-              category: n.type || 'system',
-              title: n.title,
-              message: n.message,
-              time: 'Recently',
-              isRead: !!n.isRead,
-              read: !!n.isRead,
-            }));
+            notifications = [];
           }
         } catch (dbErr) {
           logger.warn('Could not query DB notifications for pharmacy, falling back to memory store:', dbErr.message);

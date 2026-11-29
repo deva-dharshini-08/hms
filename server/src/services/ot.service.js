@@ -5008,10 +5008,11 @@ class OTService {
         logger.info('✅ Initialized baseline OT Consumables');
       }
 
-    // Seed baseline Surgeries for today if none exist
+    // Seed baseline Surgeries for today if none exist (Development only - disabled in production)
+    const isProduction = process.env.NODE_ENV === 'production' || process.env.DISABLE_DEMO_SEED === 'true';
     const todayStr = this._getTodayStr();
     const existingSurgeriesToday = await Surgery.countDocuments({ hospital: hospitalId, scheduledDateStr: todayStr });
-    if (existingSurgeriesToday === 0) {
+    if (!isProduction && existingSurgeriesToday === 0) {
       const ot1 = await OperationTheatre.findOne({ hospital: hospitalId, theatreId: 'OT-01' }) || await OperationTheatre.findOne({ theatreId: 'OT-01' });
       const ot2 = await OperationTheatre.findOne({ hospital: hospitalId, theatreId: 'OT-02' }) || await OperationTheatre.findOne({ theatreId: 'OT-02' });
       const ot3 = await OperationTheatre.findOne({ hospital: hospitalId, theatreId: 'OT-03' }) || await OperationTheatre.findOne({ theatreId: 'OT-03' });

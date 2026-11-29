@@ -1,11 +1,23 @@
 {
-  "buildCommand": "npm --prefix client run build",
-  "outputDirectory": "client/dist",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "client/",
+      "framework": "vite"
+    },
+    "api": {
+      "root": "server/",
+      "framework": "express"
+    }
+  },
   "rewrites": [
     {
+      "source": "/api/:match*",
+      "destination": { "service": "api" }
+    },
+    {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": { "service": "web" }
     }
   ]
 }
-

@@ -13,9 +13,10 @@ import axios from 'axios';
 /**
  * Dynamically resolves the API base URL.
  * Supports:
+ * - Vercel production deployment (same domain, /api/v1 path via rewrites)
  * - Localhost / 127.0.0.1 development (always points to localhost:5000)
  * - Automatic host adaptation when accessing via network IP (e.g. 10.x.x.x:5173 -> 10.x.x.x:5000)
- * - Production remote domain URLs
+ * - Production remote domain URLs via VITE_API_URL
  * - Default localhost fallback
  */
 export const getApiBaseUrl = () => {
@@ -48,9 +49,18 @@ export const getApiBaseUrl = () => {
       }
     }
 
-    // 3. For any local area network (LAN) IP access (e.g. 10.x.x.x, 192.168.x.x, 172.x.x.x):
-    // Match the host that served the frontend page, pointing to backend port 5000
-    return `${protocol}//${host}:5000/api/v1`;
+    // 3. Vercel / production same-domain deployment:
+    //    When running on a non-localhost, non-LAN host without an explicit VITE_API_URL,
+    //    the backend is served on the same origin via Vercel rewrites.
+    const isLanIp = /^(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|192\.168\.\d+\.\d+)$/.test(host);
+
+    if (isLanIp) {
+      // Local network development: point to same host, different port
+      return `${protocol}//${host}:5000/api/v1`;
+    }
+
+    // Public domain (Vercel, custom domain, etc.) — same origin, path-based routing
+    return `${protocol}//${host}/api/v1`;
   }
 
   // Fallback for SSR or non-browser environments

@@ -496,8 +496,8 @@ export default function BillingCoordinationTab({ onSelectPatient, _onNavigateTab
       opdVisitId: targetPatient?.activeOpdVisits?.[0]?.opdVisitId || '',
       admissionId: targetPatient?.activeAdmission?.admissionId || '',
       appointmentId: targetPatient?.activeOpdVisits?.[0]?.appointmentId || '',
-      departmentName: targetPatient?.activeOpdVisits?.[0]?.departmentName || 'General Medicine',
-      doctorName: targetPatient?.activeOpdVisits?.[0]?.doctorName || 'Dr. Sarah Jenkins',
+      departmentName: targetPatient?.activeOpdVisits?.[0]?.departmentName || '',
+      doctorName: targetPatient?.activeOpdVisits?.[0]?.doctorName || '',
       items: [
         { description: 'OPD Specialist Consultation Fee', category: 'Consultation', quantity: 1, unitPrice: 500, total: 500 },
       ],

@@ -390,9 +390,12 @@ const SEED_ALERTS = [
 
 class NurseController {
   /**
-   * Helper: Auto-seed initial records into MongoDB if collections are completely empty.
+   * Helper: Auto-seed initial records into MongoDB if collections are completely empty (Dev/Test only).
    */
   async _autoSeedIfEmpty(nurseUser) {
+    if (process.env.NODE_ENV === 'production' || process.env.DISABLE_DEMO_SEED === 'true') {
+      return;
+    }
     try {
       const count = await InpatientAdmission.countDocuments();
       if (count === 0) {

@@ -62,7 +62,7 @@ export default function PurchasesReceivingTab({ onNavigateSubTab: _onNavigateSub
     return d.toISOString().split('T')[0];
   });
   const [poItems, setPoItems] = useState([
-    { medicineId: '', medicineName: '', quantity: 100, unitPrice: 10.0 },
+    { medicineId: '', medicineName: '', quantity: 1, unitPrice: 0 },
   ]);
   const [discount, setDiscount] = useState('0');
   const [poNotes, setPoNotes] = useState('');
@@ -279,8 +279,8 @@ export default function PurchasesReceivingTab({ onNavigateSubTab: _onNavigateSub
       {
         medicineId: defaultMed?._id || '',
         medicineName: defaultMed?.name || '',
-        quantity: 100,
-        unitPrice: defaultMed?.purchasePrice || defaultMed?.price || 10.0,
+        quantity: 1,
+        unitPrice: defaultMed?.purchasePrice || defaultMed?.price || 0,
       },
     ]);
     setDiscount('0');
@@ -296,8 +296,8 @@ export default function PurchasesReceivingTab({ onNavigateSubTab: _onNavigateSub
       {
         medicineId: med?._id || '',
         medicineName: med?.name || '',
-        quantity: 50,
-        unitPrice: med?.purchasePrice || med?.price || 15.0,
+        quantity: 1,
+        unitPrice: med?.purchasePrice || med?.price || 0,
       },
     ]);
   };

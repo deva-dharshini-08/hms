@@ -49,6 +49,7 @@ export default function AuditLogsView() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [hospitalFilter, setHospitalFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState('production');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
 
@@ -85,6 +86,7 @@ export default function AuditLogsView() {
           role: roleFilter !== 'all' ? roleFilter : undefined,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           hospital: hospitalFilter !== 'all' ? hospitalFilter : undefined,
+          source: sourceFilter,
           startDate: dateRange === 'custom' && startDate ? startDate : undefined,
           endDate: dateRange === 'custom' && endDate ? endDate : undefined,
         };
@@ -126,6 +128,7 @@ export default function AuditLogsView() {
       roleFilter,
       statusFilter,
       hospitalFilter,
+      sourceFilter,
     ]
   );
 
@@ -150,6 +153,7 @@ export default function AuditLogsView() {
     setRoleFilter('all');
     setStatusFilter('all');
     setHospitalFilter('all');
+    setSourceFilter('production');
     setPage(1);
   };
 
@@ -162,6 +166,7 @@ export default function AuditLogsView() {
       roleFilter !== 'all' ||
       statusFilter !== 'all' ||
       hospitalFilter !== 'all' ||
+      sourceFilter !== 'production' ||
       Boolean(startDate) ||
       Boolean(endDate)
     );
@@ -173,6 +178,7 @@ export default function AuditLogsView() {
     roleFilter,
     statusFilter,
     hospitalFilter,
+    sourceFilter,
     startDate,
     endDate,
   ]);
@@ -233,7 +239,7 @@ export default function AuditLogsView() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-      {/* ─── Top Header & Global Actions ─────────────────────────────────── */}
+      {/* ─── Top Header ─────────────────────────────────── */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <CompactPageHeader
           breadcrumb="Super Admin"
@@ -241,8 +247,6 @@ export default function AuditLogsView() {
           title="System Security & Global Audit Logs"
           subtitle="Immutable, tamper-evident logs of administrative decisions, authentication attempts, and network mutations."
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                            </div>
       </div>
 
       {/* ─── Summary KPI Cards ───────────────────────────────────────────── */}
@@ -429,6 +433,20 @@ export default function AuditLogsView() {
                     {h.name}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            {/* Data Source Filter */}
+            <div>
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                className="sa-select"
+                style={{ width: '100%', fontWeight: 600 }}
+              >
+                <option value="production">Data Source: Live Operational Activity</option>
+                <option value="all">Data Source: All Records (Include Test Runs)</option>
+                <option value="test">Data Source: Automated Test Runs Only</option>
               </select>
             </div>
           </div>

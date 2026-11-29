@@ -9,6 +9,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const corsOptions = require('./config/cors');
 const logger = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
@@ -25,6 +26,7 @@ app.use(cors(corsOptions));
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // Request logging (development)
 app.use((req, res, next) => {

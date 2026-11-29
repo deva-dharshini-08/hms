@@ -293,7 +293,7 @@ export default function AssignSurgeryTeamModal({ isOpen, onClose, onAssigned, in
                 >
                   <div>
                     <span style={{ color: '#64748b', display: 'block', fontSize: '0.7rem' }}>Patient</span>
-                    <strong>{currentSurgery.patientName || 'Jane Doe'}</strong>
+                    <strong>{currentSurgery.patientName || 'Patient'}</strong>
                   </div>
                   <div>
                     <span style={{ color: '#64748b', display: 'block', fontSize: '0.7rem' }}>Theatre</span>

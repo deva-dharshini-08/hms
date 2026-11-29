@@ -212,6 +212,10 @@ const systemRoles = [
 
 async function seedDatabase() {
   try {
+    if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_PRODUCTION_SEED) {
+      logger.error('❌ SEED SCRIPT ABORTED: Seeding demo users is strictly forbidden in production mode (NODE_ENV=production).');
+      process.exit(1);
+    }
     const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/hms';
     logger.info(`Connecting to database for seeding: ${mongoUri}`);
     await mongoose.connect(mongoUri);

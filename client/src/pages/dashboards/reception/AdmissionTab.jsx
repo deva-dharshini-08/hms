@@ -1071,7 +1071,7 @@ export default function AdmissionTab({ onNavigateTab, _onSelectPatient }) {
 
                         <td>
                           <div style={{ fontWeight: 600, color: '#334155' }}>
-                            {adm.doctorName || 'Dr. Sarah Jenkins'}
+                            {adm.doctorName || 'Attending Physician'}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
                             {adm.department || 'General Medicine'}

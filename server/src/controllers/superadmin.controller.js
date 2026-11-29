@@ -1759,6 +1759,7 @@ class SuperAdminController {
         page = 1,
         limit = 20,
         export: isExport,
+        source = 'all',
       } = req.query;
 
       const query = {};
@@ -1836,7 +1837,27 @@ class SuperAdminController {
         }
       }
 
-      // 8. Global Free-text Search
+      // 8. Source / Environment Filtering (Live Production vs Automated Test Runs)
+      const TEST_EMAIL_REGEX = /(@hospital\.test|@hms\.local|@example\.com|^test|patient\.test|nurse_e2e|doc_fu_a_|@test\.com)/i;
+      if (source === 'production') {
+        if (query.userEmail) {
+          query.$and = query.$and || [];
+          query.$and.push({ userEmail: query.userEmail }, { userEmail: { $not: TEST_EMAIL_REGEX } });
+          delete query.userEmail;
+        } else {
+          query.userEmail = { $not: TEST_EMAIL_REGEX };
+        }
+      } else if (source === 'test') {
+        if (query.userEmail) {
+          query.$and = query.$and || [];
+          query.$and.push({ userEmail: query.userEmail }, { userEmail: { $regex: TEST_EMAIL_REGEX } });
+          delete query.userEmail;
+        } else {
+          query.userEmail = { $regex: TEST_EMAIL_REGEX };
+        }
+      }
+
+      // 9. Global Free-text Search
       if (search && search.trim()) {
         const term = search.trim();
         const searchRegex = new RegExp(term, 'i');
@@ -1999,8 +2020,13 @@ class SuperAdminController {
         };
       });
 
-      // Calculate real aggregated stats based on the current date scope
+      // Calculate real aggregated stats based on the current date scope and source scope
       const statsBaseQuery = query.createdAt ? { createdAt: query.createdAt } : {};
+      if (source === 'production') {
+        statsBaseQuery.userEmail = { $not: TEST_EMAIL_REGEX };
+      } else if (source === 'test') {
+        statsBaseQuery.userEmail = { $regex: TEST_EMAIL_REGEX };
+      }
       const [totalCount, successCount, failureCount, securityCount] = await Promise.all([
         AuditLog.countDocuments(statsBaseQuery),
         AuditLog.countDocuments({ ...statsBaseQuery, status: 'SUCCESS' }),

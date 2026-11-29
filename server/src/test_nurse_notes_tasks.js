@@ -14,7 +14,7 @@
  * 10. PATCH /api/v1/nurse/tasks/:id/toggle completion state & AuditLog
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const http = require('http');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');

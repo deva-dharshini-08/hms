@@ -2,7 +2,7 @@
  * Deactivate Confirmed Legacy Test Staff Accounts
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const Appointment = require('./models/Appointment');

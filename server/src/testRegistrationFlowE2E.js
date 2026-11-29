@@ -69,7 +69,7 @@ async function runTests() {
   }
 
   // Connect to DB directly for OTP simulation
-  require('dotenv').config();
+  require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
   const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/hms';
   await mongoose.connect(mongoUri);
   const Otp = require('./models/Otp');

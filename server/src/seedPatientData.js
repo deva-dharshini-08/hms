@@ -7,7 +7,7 @@
  * - Patient B (patient2@hms.com / PatientPassword123!) with isolated records for privacy tests
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const Role = require('./models/Role');
 const User = require('./models/User');

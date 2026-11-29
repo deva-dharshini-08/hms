@@ -13,7 +13,7 @@
  * 9. RBAC authorization and security checks
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const LabReport = require('./models/LabReport');

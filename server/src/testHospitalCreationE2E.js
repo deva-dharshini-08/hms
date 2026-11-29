@@ -16,7 +16,7 @@
  * 12. Newly created Hospital Admin sees only the assigned hospital's data
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const http = require('http');
 
 const PORT = process.env.PORT || 5000;

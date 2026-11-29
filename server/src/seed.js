@@ -5,7 +5,7 @@
  * Usage: node src/seed.js
  */
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const Role = require('./models/Role');
 const Permission = require('./models/Permission');

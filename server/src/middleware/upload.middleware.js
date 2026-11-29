@@ -15,11 +15,14 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const crypto = require('crypto');
 const ApiError = require('../utils/ApiError');
 
-// Ensure upload directory exists
-const UPLOAD_DIR = path.join(__dirname, '../../uploads/documents');
+// Ensure upload directory exists (use writable temp dir on Vercel serverless)
+const UPLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'hms-uploads', 'documents')
+  : path.join(__dirname, '../../uploads/documents');
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }

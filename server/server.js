@@ -12,7 +12,12 @@ const logger = require('./src/utils/logger');
 
 // Establish MongoDB connection once at cold start.
 // connectDB() is idempotent — Mongoose reuses the existing connection if already connected.
-const dbReady = connectDB();
+const dbReady = connectDB().catch((err) => {
+  logger.error('Cold-start MongoDB connection failed:', err.message);
+  if (!process.env.VERCEL) {
+    process.exit(1);
+  }
+});
 
 // When running locally (not on Vercel), start the HTTP listener.
 if (!process.env.VERCEL) {

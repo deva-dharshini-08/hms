@@ -48,6 +48,16 @@ class NurseService {
     return { success: true, data: res.data || res };
   }
 
+  async getFluidLogs() {
+    const res = await api.get('/nurse/monitoring/io');
+    return { data: res.data || res || [] };
+  }
+
+  async addFluidLog(fluidData) {
+    const res = await api.post('/nurse/monitoring/io', fluidData);
+    return { success: true, data: res.data || res };
+  }
+
   // 4. eMAR Medication Administration
   async getMedications(filter = {}) {
     const params = {};

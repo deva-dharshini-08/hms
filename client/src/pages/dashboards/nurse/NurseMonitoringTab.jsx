@@ -19,63 +19,12 @@ import {
 } from 'lucide-react';
 import { nurseService } from '../../../services/nurse.service';
 
-const INITIAL_IO_LOGS = [
-  {
-    id: 'io-1',
-    patientName: 'James Holden',
-    roomBed: '306-A',
-    intakeOral: 600,
-    intakeIV: 800,
-    outputUrine: 1950,
-    outputDrain: 150,
-    indication: 'CHF diuresis protocol (Target negative balance)',
-  },
-  {
-    id: 'io-2',
-    patientName: 'Eleanor Vance',
-    roomBed: '301-A',
-    intakeOral: 1100,
-    intakeIV: 750,
-    outputUrine: 1420,
-    outputDrain: 0,
-    indication: 'Routine post-angioplasty hydration',
-  },
-  {
-    id: 'io-3',
-    patientName: 'Chloe Decker',
-    roomBed: '303-A',
-    intakeOral: 1200,
-    intakeIV: 1000,
-    outputUrine: 1750,
-    outputDrain: 0,
-    indication: 'IV hydration for pyelonephritis',
-  },
-  {
-    id: 'io-4',
-    patientName: 'Rachel Green',
-    roomBed: '305-A',
-    intakeOral: 450,
-    intakeIV: 500,
-    outputUrine: 800,
-    outputDrain: 50,
-    indication: 'Post-op Lap Chole Day 1 fluid balance',
-  },
-  {
-    id: 'io-5',
-    patientName: 'Thomas Anderson',
-    roomBed: '302-B',
-    intakeOral: 800,
-    intakeIV: 400,
-    outputUrine: 1150,
-    outputDrain: 0,
-    indication: 'Neuro observation & maintenance hydration',
-  },
-];
-
 export default function NurseMonitoringTab() {
-  const [ioLogs, setIoLogs] = useState(INITIAL_IO_LOGS);
+  const [ioLogs, setIoLogs] = useState([]);
   const [inpatients, setInpatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -89,63 +38,65 @@ export default function NurseMonitoringTab() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      const res = await nurseService.getInpatients();
-      setInpatients(res.data || []);
+      const [inpatientsRes, ioRes] = await Promise.all([
+        nurseService.getInpatients(),
+        nurseService.getFluidLogs(),
+      ]);
+      setInpatients(inpatientsRes.data || []);
+      setIoLogs(ioRes.data || []);
     } catch (err) {
-      console.error('Failed to load monitoring inpatients:', err);
+      console.error('Failed to load monitoring data:', err);
+      setError(err?.message || 'Failed to load fluid balance monitoring data.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let ignore = false;
-    async function load() {
-      setLoading(true);
-      try {
-        const res = await nurseService.getInpatients();
-        if (!ignore) {
-          setInpatients(res.data || []);
-        }
-      } catch (err) {
-        console.error('Failed to load monitoring inpatients:', err);
-      } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
-      }
-    }
-    load();
-    return () => {
-      ignore = true;
-    };
-  }, []);
+    loadData();
+  }, [loadData]);
 
-  const handleAddEntry = (e) => {
+  const handleAddEntry = async (e) => {
     e.preventDefault();
-    const p = inpatients.find((item) => item.patientId === form.patientId) || inpatients[0];
-    if (!p) return;
+    const p = inpatients.find((item) => item.patientId === form.patientId);
+    if (!p) {
+      setFeedback({ type: 'error', text: 'Please select an admitted inpatient.' });
+      return;
+    }
 
     const vol = parseInt(form.volume || '0', 10);
-    const existing = ioLogs.find((l) => l.patientName === p.name);
-
-    if (existing) {
-      if (form.type === 'Intake') {
-        if (form.category === 'Oral Fluids') existing.intakeOral += vol;
-        else existing.intakeIV += vol;
-      } else {
-        if (form.category === 'Urine Output') existing.outputUrine += vol;
-        else existing.outputDrain += vol;
-      }
-      setIoLogs([...ioLogs]);
+    setSaving(true);
+    try {
+      await nurseService.addFluidLog({
+        patientId: p.patientId,
+        type: form.type,
+        category: form.category,
+        volume: vol,
+        notes: form.notes,
+      });
+      await loadData();
+      setFeedback({
+        type: 'success',
+        text: `Logged ${vol} ml ${form.type} (${form.category}) for ${p.patientName || p.name}.`,
+      });
+      setShowModal(false);
+      setForm({
+        patientId: '',
+        type: 'Intake',
+        category: 'Oral Fluids',
+        volume: '250',
+        notes: '',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Failed to save fluid entry.',
+      });
+    } finally {
+      setSaving(false);
     }
-
-    setFeedback({
-      type: 'success',
-      text: `Logged ${vol} ml ${form.type} (${form.category}) for ${p.name}.`,
-    });
-    setShowModal(false);
   };
 
   // Grand totals
@@ -177,6 +128,14 @@ export default function NurseMonitoringTab() {
           </button>
         </div>
       </div>
+
+      {/* Error Banner */}
+      {error && (
+        <div className="rec-alert rec-alert--error" style={{ marginBottom: '1.25rem' }}>
+          <AlertCircle size={18} />
+          <span style={{ flex: 1 }}>{error}</span>
+        </div>
+      )}
 
       {/* Feedback Toast */}
       {feedback && (
@@ -277,7 +236,20 @@ export default function NurseMonitoringTab() {
               </tr>
             </thead>
             <tbody>
-              {ioLogs.map((l) => {
+              {loading ? (
+                <tr>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                    Loading fluid balance records...
+                  </td>
+                </tr>
+              ) : ioLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                    No fluid balance (I/O) records logged yet.
+                  </td>
+                </tr>
+              ) : (
+                ioLogs.map((l) => {
                 const patientTotalIntake = l.intakeOral + l.intakeIV;
                 const patientTotalOutput = l.outputUrine + l.outputDrain;
                 const netBalance = patientTotalIntake - patientTotalOutput;
@@ -357,7 +329,8 @@ export default function NurseMonitoringTab() {
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
@@ -449,9 +422,9 @@ export default function NurseMonitoringTab() {
                 <button type="button" onClick={() => setShowModal(false)} className="rec-btn rec-btn--secondary">
                   Cancel
                 </button>
-                <button type="submit" className="rec-btn rec-btn--primary">
+                <button type="submit" disabled={saving} className="rec-btn rec-btn--primary">
                   <Plus size={14} />
-                  <span>Save Entry</span>
+                  <span>{saving ? 'Saving...' : 'Save Entry'}</span>
                 </button>
               </div>
             </form>

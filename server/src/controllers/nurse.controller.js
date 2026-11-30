@@ -23,6 +23,7 @@ const DoctorInstruction = require('../models/DoctorInstruction');
 const EmergencyAlert = require('../models/EmergencyAlert');
 const ShiftHandover = require('../models/ShiftHandover');
 const NurseNote = require('../models/NurseNote');
+const NurseFluidLog = require('../models/NurseFluidLog');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const ApiResponse = require('../utils/ApiResponse');
@@ -30,463 +31,73 @@ const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const authService = require('../services/auth.service');
 
-// Clinical initial data for automatic database seeding if collection is empty
-const SEED_INPATIENTS = [
-  {
-    patientId: 'HMS-P-1002',
-    patientName: 'Eleanor Vance',
-    age: 42,
-    gender: 'Female',
-    bloodGroup: 'A+',
-    ward: 'Ward 3A - Medical',
-    room: 'Room 301',
-    bed: 'Bed 301-A',
-    admissionDate: new Date(Date.now() - 3 * 86400000),
-    doctorName: 'Dr. Sarah Jenkins (Cardiology)',
-    diagnosis: 'Acute Coronary Syndrome / Post-Angioplasty',
-    acuity: 'Monitoring',
-    diet: 'Low Sodium Cardiac Diet',
-    codeStatus: 'Full Code',
-    allergies: 'Penicillin, NSAIDs',
-    ivAccess: 'Left Forearm 20G',
-    foley: 'No',
-    oxygen: '2L via Nasal Cannula',
-    latestVitals: {
-      bp: '124/78',
-      hr: 76,
-      spo2: 98,
-      temp: '98.6°F',
-      rr: 16,
-      glucose: 110,
-      painScore: '0/10',
-      time: '08:30 AM',
-      status: 'normal',
-    },
-  },
-  {
-    patientId: 'HMS-P-1004',
-    patientName: 'Thomas Anderson',
-    age: 58,
-    gender: 'Male',
-    bloodGroup: 'O+',
-    ward: 'Ward 3A - Medical',
-    room: 'Room 302',
-    bed: 'Bed 302-B',
-    admissionDate: new Date(Date.now() - 2 * 86400000),
-    doctorName: 'Dr. Robert Chen (Neurology)',
-    diagnosis: 'Transient Ischemic Attack (TIA) / Hypertension',
-    acuity: 'Critical',
-    diet: 'Diabetic Soft Diet',
-    codeStatus: 'Full Code',
-    allergies: 'Sulfa Drugs',
-    ivAccess: 'Right Antecubital 18G',
-    foley: 'Yes (Clear, 450ml output)',
-    oxygen: 'Room Air',
-    latestVitals: {
-      bp: '158/96',
-      hr: 92,
-      spo2: 95,
-      temp: '99.1°F',
-      rr: 20,
-      glucose: 184,
-      painScore: '4/10',
-      time: '08:45 AM',
-      status: 'warning',
-    },
-  },
-  {
-    patientId: 'HMS-P-1007',
-    patientName: 'Rachel Green',
-    age: 29,
-    gender: 'Female',
-    bloodGroup: 'B+',
-    ward: 'Ward 3B - Surgical',
-    room: 'Room 305',
-    bed: 'Bed 305-A',
-    admissionDate: new Date(Date.now() - 1 * 86400000),
-    doctorName: 'Dr. Michael Chang (General Surgery)',
-    diagnosis: 'Post-Op Laparoscopic Cholecystectomy (Day 1)',
-    acuity: 'Post-Op',
-    diet: 'Clear Liquids as Tolerated',
-    codeStatus: 'Full Code',
-    allergies: 'NKDA',
-    ivAccess: 'Left Hand 22G',
-    foley: 'Discontinued',
-    oxygen: 'Room Air',
-    latestVitals: {
-      bp: '118/74',
-      hr: 72,
-      spo2: 99,
-      temp: '98.4°F',
-      rr: 15,
-      glucose: 98,
-      painScore: '3/10',
-      time: '08:15 AM',
-      status: 'normal',
-    },
-  },
-  {
-    patientId: 'HMS-P-1011',
-    patientName: 'James Holden',
-    age: 65,
-    gender: 'Male',
-    bloodGroup: 'AB+',
-    ward: 'Ward 3B - Surgical',
-    room: 'Room 306',
-    bed: 'Bed 306-A',
-    admissionDate: new Date(Date.now() - 5 * 86400000),
-    doctorName: 'Dr. Sarah Jenkins (Cardiology)',
-    diagnosis: 'Congestive Heart Failure Exacerbation',
-    acuity: 'Monitoring',
-    diet: '2g Sodium / 1.5L Fluid Restriction',
-    codeStatus: 'DNR (Do Not Resuscitate)',
-    allergies: 'Latex, Aspirin',
-    ivAccess: 'Right Forearm 20G',
-    foley: 'No',
-    oxygen: '3L via Nasal Cannula',
-    latestVitals: {
-      bp: '136/82',
-      hr: 84,
-      spo2: 94,
-      temp: '98.8°F',
-      rr: 18,
-      glucose: 122,
-      painScore: '1/10',
-      time: '08:00 AM',
-      status: 'normal',
-    },
-  },
-  {
-    patientId: 'HMS-P-1015',
-    patientName: 'Chloe Decker',
-    age: 34,
-    gender: 'Female',
-    bloodGroup: 'O-',
-    ward: 'Ward 3A - Medical',
-    room: 'Room 303',
-    bed: 'Bed 303-A',
-    admissionDate: new Date(Date.now() - 1 * 86400000),
-    doctorName: 'Dr. Emily Watson (Internal Medicine)',
-    diagnosis: 'Severe Pyelonephritis / Dehydration',
-    acuity: 'Stable',
-    diet: 'Regular Hospital Diet',
-    codeStatus: 'Full Code',
-    allergies: 'Ciprofloxacin',
-    ivAccess: 'Right Forearm 20G',
-    foley: 'No',
-    oxygen: 'Room Air',
-    latestVitals: {
-      bp: '112/68',
-      hr: 68,
-      spo2: 99,
-      temp: '100.2°F',
-      rr: 16,
-      glucose: 104,
-      painScore: '3/10',
-      time: '08:50 AM',
-      status: 'warning',
-    },
-  },
-];
-
-const SEED_MEDICATIONS = [
-  {
-    patientId: 'HMS-P-1002',
-    patientName: 'Eleanor Vance',
-    roomBed: '301-A',
-    drugName: 'Aspirin (Enteric Coated)',
-    dosage: '81 mg',
-    route: 'Oral (PO)',
-    frequency: 'Once Daily',
-    dueTime: '09:00 AM',
-    status: 'Due',
-    orderedBy: 'Dr. Sarah Jenkins',
-    indication: 'Antiplatelet therapy',
-  },
-  {
-    patientId: 'HMS-P-1002',
-    patientName: 'Eleanor Vance',
-    roomBed: '301-A',
-    drugName: 'Metoprolol Tartrate',
-    dosage: '25 mg',
-    route: 'Oral (PO)',
-    frequency: 'BID (Twice Daily)',
-    dueTime: '09:00 AM',
-    status: 'Due',
-    orderedBy: 'Dr. Sarah Jenkins',
-    indication: 'Heart rate & BP control',
-  },
-  {
-    patientId: 'HMS-P-1004',
-    patientName: 'Thomas Anderson',
-    roomBed: '302-B',
-    drugName: 'Lisinopril',
-    dosage: '20 mg',
-    route: 'Oral (PO)',
-    frequency: 'Once Daily',
-    dueTime: '09:00 AM',
-    status: 'Due',
-    orderedBy: 'Dr. Robert Chen',
-    indication: 'Hypertension management',
-  },
-  {
-    patientId: 'HMS-P-1007',
-    patientName: 'Rachel Green',
-    roomBed: '305-A',
-    drugName: 'Ondansetron (Zofran)',
-    dosage: '4 mg',
-    route: 'IV Push',
-    frequency: 'Q8H PRN Nausea',
-    dueTime: '09:30 AM',
-    status: 'Due',
-    orderedBy: 'Dr. Michael Chang',
-    indication: 'Post-op nausea / vomiting prophylaxis',
-  },
-  {
-    patientId: 'HMS-P-1015',
-    patientName: 'Chloe Decker',
-    roomBed: '303-A',
-    drugName: 'Ceftriaxone',
-    dosage: '1 g in 100ml NS',
-    route: 'IV Piggyback over 30 min',
-    frequency: 'Q24H',
-    dueTime: '10:00 AM',
-    status: 'Due',
-    orderedBy: 'Dr. Emily Watson',
-    indication: 'Pyelonephritis IV antibiotic coverage',
-  },
-];
-
-const SEED_TASKS = [
-  {
-    patientName: 'Eleanor Vance (301-A)',
-    task: 'Inspect right groin puncture site for hematoma / bruit',
-    dueTime: '09:00 AM',
-    category: 'Assessment',
-    completed: false,
-    priority: 'High',
-  },
-  {
-    patientName: 'Thomas Anderson (302-B)',
-    task: 'Check blood glucose and administer morning Lisinopril',
-    dueTime: '09:00 AM',
-    category: 'Medication',
-    completed: false,
-    priority: 'High',
-  },
-  {
-    patientName: 'Rachel Green (305-A)',
-    task: 'Ambulate patient in hallway and coach incentive spirometer x 10',
-    dueTime: '09:30 AM',
-    category: 'Mobility',
-    completed: false,
-    priority: 'Medium',
-  },
-  {
-    patientName: 'James Holden (306-A)',
-    task: 'Empty Foley catheter bag & record accurate 8-hour I/O fluid output',
-    dueTime: '10:00 AM',
-    category: 'I/O Fluid',
-    completed: false,
-    priority: 'Medium',
-  },
-  {
-    patientName: 'Chloe Decker (303-A)',
-    task: 'Flush IV line and initiate IV Ceftriaxone 1g infusion piggyback',
-    dueTime: '10:00 AM',
-    category: 'IV Therapy',
-    completed: false,
-    priority: 'High',
-  },
-  {
-    patientName: 'Ward 3A General',
-    task: 'Morning shift crash cart & defibrillator check / seal verification',
-    dueTime: '08:00 AM',
-    category: 'Safety',
-    completed: true,
-    completedByName: 'Deva Chitturi, RN',
-    completedAt: new Date(Date.now() - 3600000),
-    priority: 'High',
-  },
-];
-
-const SEED_INSTRUCTIONS = [
-  {
-    patientId: 'HMS-P-1004',
-    patientName: 'Thomas Anderson',
-    roomBed: '302-B',
-    doctorName: 'Dr. Robert Chen',
-    department: 'Neurology',
-    timeOrdered: '08:15 AM',
-    priority: 'STAT',
-    type: 'Diagnostic / Neuro',
-    instruction: 'Perform repeat NIHSS neurological assessment. If BP remains > 160/100 after Lisinopril, call resident on call for IV Labetalol order.',
-    status: 'Active',
-  },
-  {
-    patientId: 'HMS-P-1002',
-    patientName: 'Eleanor Vance',
-    roomBed: '301-A',
-    doctorName: 'Dr. Sarah Jenkins',
-    department: 'Cardiology',
-    timeOrdered: '07:30 AM',
-    priority: 'Routine',
-    type: 'Labs & Orders',
-    instruction: 'Draw repeat 12-hour high-sensitivity Troponin-I and basic metabolic panel at 11:00 AM. Monitor telemetry continuous rhythm.',
-    status: 'Acknowledged',
-    acknowledgedByName: 'Deva Chitturi, RN',
-    acknowledgedAt: new Date(Date.now() - 1800000),
-  },
-  {
-    patientId: 'HMS-P-1007',
-    patientName: 'Rachel Green',
-    roomBed: '305-A',
-    doctorName: 'Dr. Michael Chang',
-    department: 'General Surgery',
-    timeOrdered: '07:00 AM',
-    priority: 'Routine',
-    type: 'Diet & Ambulation',
-    instruction: 'Patient may start clear liquids. Encourage ambulation in corridor BID with nursing staff. Discontinue IV fluids if tolerating oral fluids.',
-    status: 'Acknowledged',
-    acknowledgedByName: 'Deva Chitturi, RN',
-    acknowledgedAt: new Date(Date.now() - 3600000),
-  },
-  {
-    patientId: 'HMS-P-1015',
-    patientName: 'Chloe Decker',
-    roomBed: '303-A',
-    doctorName: 'Dr. Emily Watson',
-    department: 'Internal Medicine',
-    timeOrdered: '08:30 AM',
-    priority: 'STAT',
-    type: 'Medication / IV',
-    instruction: 'Ensure blood cultures x 2 are drawn BEFORE starting the second dose of IV Ceftriaxone. Push oral hydration to 2000 ml/24h.',
-    status: 'Active',
-  },
-];
-
-const SEED_ALERTS = [
-  {
-    room: 'Room 302',
-    bed: 'Bed 302-B',
-    patientName: 'Thomas Anderson',
-    type: 'Bedside Call Light',
-    urgency: 'Urgent',
-    details: 'Patient requesting assistance to restroom. High fall risk protocol in place.',
-    status: 'Active',
-  },
-  {
-    room: 'Room 305',
-    bed: 'Bed 305-A',
-    patientName: 'Rachel Green',
-    type: 'Bathroom Pull Cord',
-    urgency: 'Normal',
-    details: 'Completed morning freshen-up. Requesting help returning to bed.',
-    status: 'Acknowledged',
-    acknowledgedByName: 'Deva Chitturi, RN',
-    acknowledgedAt: new Date(Date.now() - 600000),
-  },
-];
-
 class NurseController {
-  /**
-   * Helper: Auto-seed initial records into MongoDB if collections are completely empty (Dev/Test only).
-   */
-  async _autoSeedIfEmpty(nurseUser) {
-    if (process.env.NODE_ENV === 'production' || process.env.DISABLE_DEMO_SEED === 'true') {
+  _shouldScopeUser(user) {
+    const role = (user?.roleName || user?.role?.name || '').toUpperCase();
+    if (role === 'SUPER_ADMIN') return false;
+    return role === 'NURSE' || Boolean(user?.hospitalBranch) || Boolean(user?.hospitalId || user?.hospital);
+  }
+
+  _buildAdmissionScope(user, base = { status: 'Admitted' }) {
+    const query = { ...base };
+    const role = (user?.roleName || user?.role?.name || '').toUpperCase();
+    if (user?.hospitalBranch && role !== 'SUPER_ADMIN') {
+      query.hospitalBranch = user.hospitalBranch;
+    }
+    if (role === 'NURSE' && user?._id) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [{ assignedNurse: user._id }, { assignedNurse: null }],
+      });
+    }
+    return query;
+  }
+
+  async _getAuthorizedPatientIds(user) {
+    const admissions = await InpatientAdmission.find(
+      this._buildAdmissionScope(user, { status: 'Admitted' })
+    );
+    return admissions.map((a) => a.patientId);
+  }
+
+  async _assertPatientAuthorized(user, patientId) {
+    if (!patientId || !this._shouldScopeUser(user)) return true;
+    const trimmedId = String(patientId).trim();
+    const scoped = await InpatientAdmission.findOne(
+      this._buildAdmissionScope(user, { patientId: trimmedId, status: 'Admitted' })
+    );
+    if (scoped) return true;
+
+    const existingAny = await InpatientAdmission.findOne({ patientId: trimmedId, status: 'Admitted' });
+    if (existingAny) {
+      throw new ApiError(403, 'Access denied: patient is outside your authorized branch or nurse assignment.');
+    }
+    return true;
+  }
+
+  async _applyPatientScopeToQuery(user, query, requestedPatientId = null) {
+    if (!this._shouldScopeUser(user)) {
+      if (requestedPatientId && requestedPatientId !== 'all') {
+        query.patientId = requestedPatientId;
+      }
       return;
     }
-    try {
-      const count = await InpatientAdmission.countDocuments();
-      if (count === 0) {
-        logger.info('Auto-seeding initial Inpatient Admissions and Nursing Station records...');
-        const nurseName = nurseUser
-          ? `${nurseUser.firstName} ${nurseUser.lastName}, RN`
-          : 'Deva Chitturi, RN';
 
-        // 1. Inpatients
-        await InpatientAdmission.insertMany(
-          SEED_INPATIENTS.map((p) => ({
-            ...p,
-            assignedNurse: nurseUser?._id || null,
-            nurseName,
-          }))
-        );
-
-        // 2. Medications
-        await NurseMedication.insertMany(SEED_MEDICATIONS);
-
-        // 3. Tasks
-        await NurseCareTask.insertMany(
-          SEED_TASKS.map((t) => ({
-            ...t,
-            assignedNurse: nurseUser?._id || null,
-          }))
-        );
-
-        // 4. Doctor Instructions
-        await DoctorInstruction.insertMany(SEED_INSTRUCTIONS);
-
-        // 5. Emergency Alerts
-        await EmergencyAlert.insertMany(SEED_ALERTS);
-
-        // 6. Initial Vitals
-        await NurseVital.create({
-          patientId: 'HMS-P-1004',
-          patientName: 'Thomas Anderson',
-          roomBed: '302-B',
-          bp: '158/96',
-          hr: 92,
-          spo2: 95,
-          temp: '99.1',
-          rr: 20,
-          glucose: 184,
-          painScore: '4/10',
-          notes: 'BP elevated. Reported mild temporal headache. Notified Dr. Chen.',
-          isAlert: true,
-          recordedBy: nurseUser?._id || null,
-          nurseName,
-          recordedAt: new Date(Date.now() - 900000),
-        });
-
-        // 7. Initial Handover
-        await ShiftHandover.create({
-          nurse: nurseUser?._id || null,
-          nurseName,
-          shift: 'Morning Shift',
-          ward: 'Ward 3A - Medical',
-          patientsCount: 5,
-          criticalCount: 1,
-          pendingTasksCount: 5,
-          status: 'Submitted',
-          summary: 'Morning shift underway. 5 active inpatients under continuous monitoring.',
-          sbar: {
-            situation: '5 inpatients admitted in Ward 3A. Thomas Anderson (302-B) hypertensive post-TIA.',
-            background: 'Morning routine care complete. Morning Lisinopril scheduled.',
-            assessment: 'Bed 302-B requires Q2H neurological monitoring. Bed 303-A receiving IV Ceftriaxone.',
-            recommendation: 'Draw blood cultures before Ceftriaxone. Follow up on 11:00 AM Troponin result for Bed 301-A.',
-          },
-        });
-      }
-    } catch (seedErr) {
-      logger.error('Error during nurse station auto-seeding:', seedErr);
+    const allowedPatientIds = await this._getAuthorizedPatientIds(user);
+    if (requestedPatientId && requestedPatientId !== 'all') {
+      await this._assertPatientAuthorized(user, requestedPatientId);
+      query.patientId = allowedPatientIds.includes(requestedPatientId)
+        ? requestedPatientId
+        : { $in: [] };
+      return;
     }
+    query.patientId = { $in: allowedPatientIds };
   }
 
   _normalizePatient(doc) {
     if (!doc) return null;
     const p = doc.toObject ? doc.toObject({ virtuals: true }) : { ...doc };
-    const vitals = p.latestVitals || p.lastVitals || {
-      bp: '120/80',
-      hr: 72,
-      spo2: 98,
-      temp: '98.6°F',
-      rr: 16,
-      glucose: 100,
-      painScore: '0/10',
-      time: 'Recent',
-      status: 'normal',
-    };
+    const vitals = p.latestVitals || p.lastVitals || null;
     return {
       ...p,
       id: p._id?.toString() || p.id,
@@ -505,10 +116,14 @@ class NurseController {
    */
   async getDashboard(req, res, next) {
     try {
-      await this._autoSeedIfEmpty(req.user);
+      const admissionQuery = this._buildAdmissionScope(req.user, { status: 'Admitted' });
+      const admissions = await InpatientAdmission.find(admissionQuery).sort({ admissionDate: -1 });
+      const allowedPatientIds = admissions.map((a) => a.patientId);
+      const role = (req.user?.roleName || req.user?.role?.name || '').toUpperCase();
+      const shouldScopeByPatient = role === 'NURSE' || Boolean(req.user?.hospitalBranch);
+      const patientScope = shouldScopeByPatient ? { patientId: { $in: allowedPatientIds } } : {};
 
       const [
-        admissions,
         dueMeds,
         tasks,
         alerts,
@@ -516,19 +131,21 @@ class NurseController {
         recentVitals,
         handover,
       ] = await Promise.all([
-        InpatientAdmission.find({ status: 'Admitted' }).sort({ admissionDate: -1 }),
-        NurseMedication.find({ status: 'Due' }).sort({ dueTime: 1 }),
-        NurseCareTask.find().sort({ completed: 1, dueTime: 1 }),
-        EmergencyAlert.find({ status: { $in: ['Active', 'Acknowledged'] } }).sort({ createdAt: -1 }),
-        DoctorInstruction.find({ status: { $in: ['Active', 'Acknowledged'] } }).sort({ priority: -1, createdAt: -1 }),
-        NurseVital.find().sort({ recordedAt: -1 }).limit(10),
-        ShiftHandover.findOne().sort({ createdAt: -1 }),
+        NurseMedication.find({ status: 'Due', ...patientScope }).sort({ dueTime: 1 }),
+        NurseCareTask.find(patientScope).sort({ completed: 1, dueTime: 1 }),
+        EmergencyAlert.find({ status: { $in: ['Active', 'Acknowledged'] }, ...patientScope }).sort({ createdAt: -1 }),
+        DoctorInstruction.find({ status: { $in: ['Active', 'Acknowledged'] }, ...patientScope }).sort({ priority: -1, createdAt: -1 }),
+        NurseVital.find(patientScope).sort({ recordedAt: -1 }).limit(10),
+        ShiftHandover.findOne(req.user?.roleName === 'NURSE' ? { nurse: req.user._id } : {}).sort({ createdAt: -1 }),
       ]);
 
       // Calculate Genuine Metrics
       const totalInpatients = admissions.length;
       const criticalPatients = admissions.filter(
-        (p) => p.acuity === 'Critical' || p.acuity === 'Monitoring' || p.latestVitals?.status !== 'normal'
+        (p) =>
+          p.acuity === 'Critical' ||
+          p.acuity === 'Monitoring' ||
+          (p.latestVitals?.status && p.latestVitals.status !== 'normal')
       ).length;
       const pendingTasksCount = tasks.filter((t) => !t.completed).length;
       const completedTasksCount = tasks.filter((t) => t.completed).length;
@@ -618,7 +235,7 @@ class NurseController {
   async getPatients(req, res, next) {
     try {
       const { ward, acuity, search } = req.query;
-      const query = { status: 'Admitted' };
+      const query = this._buildAdmissionScope(req.user, { status: 'Admitted' });
 
       if (ward && ward !== 'all' && ward !== 'All Wards') {
         query.ward = new RegExp(ward.trim(), 'i');
@@ -630,13 +247,16 @@ class NurseController {
 
       if (search && search.trim()) {
         const q = search.trim();
-        query.$or = [
-          { patientName: new RegExp(q, 'i') },
-          { patientId: new RegExp(q, 'i') },
-          { room: new RegExp(q, 'i') },
-          { bed: new RegExp(q, 'i') },
-          { diagnosis: new RegExp(q, 'i') },
-        ];
+        query.$and = query.$and || [];
+        query.$and.push({
+          $or: [
+            { patientName: new RegExp(q, 'i') },
+            { patientId: new RegExp(q, 'i') },
+            { room: new RegExp(q, 'i') },
+            { bed: new RegExp(q, 'i') },
+            { diagnosis: new RegExp(q, 'i') },
+          ],
+        });
       }
 
       const patients = await InpatientAdmission.find(query).sort({ room: 1, bed: 1 });
@@ -657,6 +277,14 @@ class NurseController {
       const patient = await InpatientAdmission.findById(req.params.id);
       if (!patient) {
         return next(new ApiError(404, 'Inpatient record not found.'));
+      }
+
+      const role = (req.user?.roleName || req.user?.role?.name || '').toUpperCase();
+      if (req.user?.hospitalBranch && role !== 'SUPER_ADMIN' && patient.hospitalBranch && patient.hospitalBranch !== req.user.hospitalBranch) {
+        return next(new ApiError(403, 'Access denied: patient belongs to a different hospital branch.'));
+      }
+      if (role === 'NURSE' && patient.assignedNurse && req.user?._id && patient.assignedNurse.toString() !== req.user._id.toString()) {
+        return next(new ApiError(403, 'Access denied: patient is assigned to another nurse.'));
       }
 
       const [vitals, medications, notes, instructions] = await Promise.all([
@@ -680,6 +308,116 @@ class NurseController {
   }
 
   /**
+   * GET /api/v1/nurse/monitoring/io
+   * Retrieve 24-hour fluid balance (I/O) summary aggregated from real NurseFluidLog records.
+   */
+  async getFluidLogs(req, res, next) {
+    try {
+      const admissionQuery = this._buildAdmissionScope(req.user, { status: 'Admitted' });
+      const admissions = await InpatientAdmission.find(admissionQuery).sort({ room: 1, bed: 1 });
+      const allowedPatientIds = admissions.map((a) => a.patientId);
+
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const logs = await NurseFluidLog.find({
+        patientId: { $in: allowedPatientIds },
+        recordedAt: { $gte: since },
+      }).sort({ recordedAt: -1 });
+
+      const summaryMap = new Map();
+      for (const log of logs) {
+        const key = log.patientId;
+        if (!summaryMap.has(key)) {
+          summaryMap.set(key, {
+            id: log.patientId,
+            patientId: log.patientId,
+            patientName: log.patientName,
+            roomBed: log.roomBed || '—',
+            intakeOral: 0,
+            intakeIV: 0,
+            outputUrine: 0,
+            outputDrain: 0,
+            indication: log.indication || log.notes || 'Active fluid balance monitoring',
+            lastRecordedAt: log.recordedAt,
+          });
+        }
+        const entry = summaryMap.get(key);
+        if (log.type === 'Intake') {
+          if (log.category === 'Oral Fluids') entry.intakeOral += log.volume;
+          else entry.intakeIV += log.volume;
+        } else {
+          if (log.category === 'Urine Output') entry.outputUrine += log.volume;
+          else entry.outputDrain += log.volume;
+        }
+      }
+
+      return ApiResponse.success(res, 'Fluid balance logs retrieved', Array.from(summaryMap.values()));
+    } catch (error) {
+      logger.error('Error fetching fluid balance logs:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/v1/nurse/monitoring/io
+   * Persist a new fluid intake/output entry to MongoDB.
+   */
+  async logFluidEntry(req, res, next) {
+    try {
+      const { patientId, type, category, volume, notes } = req.body;
+      if (!patientId || !type || !category || !volume) {
+        return next(new ApiError(400, 'patientId, type, category, and volume are required.'));
+      }
+
+      const numericVolume = Number(volume);
+      if (!Number.isFinite(numericVolume) || numericVolume < 1 || numericVolume > 10000) {
+        return next(new ApiError(400, 'Volume must be between 1 and 10000 ml.'));
+      }
+
+      const admission = await InpatientAdmission.findOne(
+        this._buildAdmissionScope(req.user, { patientId, status: 'Admitted' })
+      );
+      if (!admission) {
+        return next(new ApiError(404, 'Authorized admitted inpatient record not found.'));
+      }
+
+      const nurseName = req.user
+        ? `${req.user.firstName} ${req.user.lastName}, RN`
+        : 'Staff Nurse, RN';
+
+      const created = await NurseFluidLog.create({
+        admission: admission._id,
+        patientId: admission.patientId,
+        patientName: admission.patientName,
+        roomBed: `${admission.room || ''}${admission.bed ? `-${admission.bed}` : ''}`.replace(/^-/, ''),
+        hospitalBranch: admission.hospitalBranch || 'MAIN-01',
+        type,
+        category,
+        volume: numericVolume,
+        indication: admission.diagnosis || '',
+        notes: notes || '',
+        recordedBy: req.user._id,
+        nurseName,
+      });
+
+      await AuditLog.create({
+        user: req.user._id,
+        userEmail: req.user.email,
+        userRole: req.user.roleName || 'NURSE',
+        action: 'FLUID_IO_LOGGED',
+        module: 'nurse',
+        targetId: created._id.toString(),
+        status: 'SUCCESS',
+        details: { patientId: admission.patientId, type, category, volume: numericVolume },
+      }).catch((err) => logger.warn('AuditLog write warning:', err.message));
+
+      return ApiResponse.created(res, 'Fluid entry logged successfully', created);
+    } catch (error) {
+      logger.error('Error logging fluid entry:', error);
+      next(error);
+    }
+  }
+
+  /**
    * POST /api/v1/nurse/vitals
    * Record patient vitals sign with clinical warning thresholds.
    */
@@ -690,6 +428,8 @@ class NurseController {
       if (!patientId || !bp || hr === undefined || spo2 === undefined || !temp) {
         return next(new ApiError(400, 'Patient ID, BP, Heart Rate, SpO2, and Temperature are required.'));
       }
+
+      await this._assertPatientAuthorized(req.user, patientId);
 
       // Validate BP format (e.g. 120/80)
       if (!/^\d{2,3}\/\d{2,3}$/.test(bp.trim())) {
@@ -736,7 +476,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       const now = new Date();
       const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -830,7 +570,7 @@ class NurseController {
     try {
       const { patientId, search, isAlert, limit } = req.query;
       const query = {};
-      if (patientId) query.patientId = patientId;
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
       if (isAlert === 'true' || isAlert === true) query.isAlert = true;
 
       if (search && search.trim()) {
@@ -875,7 +615,7 @@ class NurseController {
       const { status, patientId, search, ward } = req.query;
       const query = {};
       if (status && status !== 'all' && status !== 'All Statuses') query.status = status;
-      if (patientId && patientId !== 'all') query.patientId = patientId;
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
 
       if (search && search.trim()) {
         const q = search.trim();
@@ -898,7 +638,9 @@ class NurseController {
       const meds = await NurseMedication.find(query).sort({ scheduledDate: -1, dueTime: 1 });
 
       // Enrich with active inpatient safety context (Allergies, Ward, Diagnosis, Acuity)
-      const admissions = await InpatientAdmission.find({ status: 'Admitted' });
+      const admissions = await InpatientAdmission.find(
+        this._buildAdmissionScope(req.user, { status: 'Admitted' })
+      );
       const admissionMap = new Map();
       admissions.forEach((a) => {
         admissionMap.set(a.patientId, a);
@@ -949,6 +691,8 @@ class NurseController {
         return next(new ApiError(404, 'Medication order not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, med.patientId);
+
       // Double-administration prevention check
       if (med.status === 'Given') {
         return next(new ApiError(400, 'This medication dose has already been marked as administered.'));
@@ -960,7 +704,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       med.status = 'Given';
       med.administeredBy = req.user?._id || null;
@@ -1024,6 +768,8 @@ class NurseController {
         return next(new ApiError(404, 'Medication order not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, med.patientId);
+
       if (med.status === 'Given') {
         return next(new ApiError(400, 'Cannot hold a medication dose that has already been administered.'));
       }
@@ -1034,7 +780,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       med.status = 'Held';
       med.heldBy = req.user?._id || null;
@@ -1094,13 +840,15 @@ class NurseController {
         return next(new ApiError(404, 'Medication order not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, med.patientId);
+
       if (med.status === 'Given') {
         return next(new ApiError(400, 'Cannot omit a medication dose that has already been administered.'));
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       med.status = 'Omitted';
       med.heldBy = req.user?._id || null;
@@ -1149,6 +897,8 @@ class NurseController {
         return next(new ApiError(404, 'Medication order not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, med.patientId);
+
       if (med.status !== 'Held' && med.status !== 'Omitted') {
         return next(new ApiError(400, 'Can only resume medication doses that are currently Held or Omitted.'));
       }
@@ -1189,9 +939,7 @@ class NurseController {
         query.priority = priority;
       }
 
-      if (patientId && patientId !== 'all') {
-        query.patientId = patientId;
-      }
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
 
       if (ward && ward !== 'all' && ward !== 'All Wards') {
         query.ward = new RegExp(ward.trim(), 'i');
@@ -1218,7 +966,9 @@ class NurseController {
       const instructions = await DoctorInstruction.find(query).sort({ createdAt: -1 });
 
       // Fetch active admissions to enrich patient clinical context
-      const admissions = await InpatientAdmission.find({ status: 'Admitted' });
+      const admissions = await InpatientAdmission.find(
+        this._buildAdmissionScope(req.user, { status: 'Admitted' })
+      );
       const admissionMap = new Map();
       admissions.forEach((a) => {
         admissionMap.set(a.patientId, a);
@@ -1294,6 +1044,8 @@ class NurseController {
         return next(new ApiError(404, 'Doctor instruction not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, inst.patientId);
+
       if (inst.status === 'Completed') {
         return next(new ApiError(400, 'Cannot acknowledge an instruction that has already been marked as Completed.'));
       }
@@ -1304,7 +1056,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       // Idempotent safeguard: preserve original timestamp if already acknowledged
       if (inst.status !== 'Acknowledged') {
@@ -1368,6 +1120,8 @@ class NurseController {
         return next(new ApiError(404, 'Doctor instruction not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, inst.patientId);
+
       if (inst.status === 'Completed') {
         return next(new ApiError(400, 'Cannot start an instruction that has already been completed.'));
       }
@@ -1378,7 +1132,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       inst.status = 'In Progress';
       inst.inProgressBy = req.user?._id || null;
@@ -1438,6 +1192,8 @@ class NurseController {
         return next(new ApiError(404, 'Doctor instruction not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, inst.patientId);
+
       if (inst.status === 'Completed') {
         return next(new ApiError(400, 'This doctor instruction is already marked as completed.'));
       }
@@ -1448,7 +1204,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       inst.status = 'Completed';
       inst.completedBy = req.user?._id || null;
@@ -1512,6 +1268,8 @@ class NurseController {
       if (!inst) {
         return next(new ApiError(404, 'Doctor instruction not found.'));
       }
+
+      await this._assertPatientAuthorized(req.user, inst.patientId);
 
       if (inst.status === 'Completed') {
         return next(new ApiError(400, 'Cannot cancel an instruction that has already been completed.'));
@@ -1577,6 +1335,8 @@ class NurseController {
         return next(new ApiError(404, 'Doctor instruction not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, inst.patientId);
+
       if (inst.status === 'Cancelled') {
         return next(new ApiError(400, 'Cannot create a care task from a cancelled physician order.'));
       }
@@ -1591,7 +1351,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       // Map instruction priority to task priority
       let mappedPriority = 'Medium';
@@ -1673,7 +1433,10 @@ class NurseController {
 
       let admission = null;
       if (patientId && patientId.trim()) {
-        admission = await InpatientAdmission.findOne({ patientId: patientId.trim(), status: 'Admitted' });
+        await this._assertPatientAuthorized(req.user, patientId.trim());
+        admission = await InpatientAdmission.findOne(
+          this._buildAdmissionScope(req.user, { patientId: patientId.trim(), status: 'Admitted' })
+        );
       }
 
       const resolvedPatientName = admission ? admission.patientName : (patientName ? patientName.trim() : 'Inpatient');
@@ -1759,9 +1522,7 @@ class NurseController {
       if (ward && ward !== 'all' && ward !== 'All Wards') {
         query.ward = new RegExp(ward.trim(), 'i');
       }
-      if (patientId && patientId !== 'all') {
-        query.patientId = patientId;
-      }
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
 
       if (search && search.trim()) {
         const q = search.trim();
@@ -1801,7 +1562,10 @@ class NurseController {
 
       let admission = null;
       if (patientId && patientId.trim()) {
-        admission = await InpatientAdmission.findOne({ patientId: patientId.trim(), status: 'Admitted' });
+        await this._assertPatientAuthorized(req.user, patientId.trim());
+        admission = await InpatientAdmission.findOne(
+          this._buildAdmissionScope(req.user, { patientId: patientId.trim(), status: 'Admitted' })
+        );
       }
 
       const resolvedPatientName = admission ? admission.patientName : (patientName ? patientName.trim() : 'Ward General');
@@ -1810,7 +1574,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       const validCategories = ['Assessment', 'Medication', 'Mobility', 'I/O Fluid', 'IV Therapy', 'Safety', 'General'];
       const validPriorities = ['Low', 'Medium', 'High', 'Critical'];
@@ -1879,9 +1643,11 @@ class NurseController {
         return next(new ApiError(404, 'Care task not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, task.patientId);
+
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       task.completed = !task.completed;
       if (task.completed) {
@@ -1964,15 +1730,18 @@ class NurseController {
       // If patientId provided, attempt to verify against active InpatientAdmission
       let admission = null;
       if (patientId && patientId.trim()) {
-        admission = await InpatientAdmission.findOne({
-          patientId: patientId.trim(),
-          status: 'Admitted',
-        });
+        await this._assertPatientAuthorized(req.user, patientId.trim());
+        admission = await InpatientAdmission.findOne(
+          this._buildAdmissionScope(req.user, {
+            patientId: patientId.trim(),
+            status: 'Admitted',
+          })
+        );
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       const alertUrgency = urgency || priority || 'Normal';
       const alertPriority = priority || urgency || (alertUrgency === 'Urgent' ? 'High' : alertUrgency === 'Normal' ? 'Medium' : alertUrgency);
@@ -2056,8 +1825,9 @@ class NurseController {
    */
   async getAlerts(req, res, next) {
     try {
-      const { status, urgency, priority, category, type, ward, assignedTo, search, sort } = req.query;
+      const { status, urgency, priority, category, type, ward, assignedTo, search, sort, patientId } = req.query;
       const query = {};
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
 
       if (status && status !== 'all' && status !== 'All') {
         query.status = status;
@@ -2145,27 +1915,33 @@ class NurseController {
       today.setHours(0, 0, 0, 0);
 
       const userId = req.user?._id;
+      const scopeQuery = {};
+      await this._applyPatientScopeToQuery(req.user, scopeQuery);
 
       const [activeCritical, highPriority, unacknowledged, totalActive, resolvedToday, assignedToMe] = await Promise.all([
         EmergencyAlert.countDocuments({
+          ...scopeQuery,
           $or: [{ urgency: 'Critical' }, { priority: 'Critical' }],
           status: { $nin: ['Resolved', 'Closed'] },
         }),
         EmergencyAlert.countDocuments({
+          ...scopeQuery,
           $or: [
             { urgency: { $in: ['Urgent', 'High'] } },
             { priority: { $in: ['Urgent', 'High'] } },
           ],
           status: { $nin: ['Resolved', 'Closed'] },
         }),
-        EmergencyAlert.countDocuments({ status: 'Active' }),
-        EmergencyAlert.countDocuments({ status: { $nin: ['Resolved', 'Closed'] } }),
+        EmergencyAlert.countDocuments({ ...scopeQuery, status: 'Active' }),
+        EmergencyAlert.countDocuments({ ...scopeQuery, status: { $nin: ['Resolved', 'Closed'] } }),
         EmergencyAlert.countDocuments({
+          ...scopeQuery,
           status: 'Resolved',
           resolvedAt: { $gte: today },
         }),
         userId
           ? EmergencyAlert.countDocuments({
+              ...scopeQuery,
               $or: [
                 { inProgressBy: userId },
                 { acknowledgedBy: userId },
@@ -2207,6 +1983,8 @@ class NurseController {
         return next(new ApiError(404, 'Emergency alert record not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, alert.patientId);
+
       return ApiResponse.success(res, 'Emergency alert details retrieved', alert);
     } catch (error) {
       logger.error('Error fetching alert details by id:', error);
@@ -2229,6 +2007,8 @@ class NurseController {
         return next(new ApiError(404, 'Emergency alert not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, alert.patientId);
+
       if (alert.status === 'Resolved' || alert.status === 'Closed') {
         return next(new ApiError(400, 'Cannot acknowledge an alert that has already been resolved.'));
       }
@@ -2239,7 +2019,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       alert.status = 'Acknowledged';
       alert.acknowledgedBy = req.user?._id || null;
@@ -2302,6 +2082,8 @@ class NurseController {
         return next(new ApiError(404, 'Emergency alert not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, alert.patientId);
+
       if (alert.status === 'Resolved' || alert.status === 'Closed') {
         return next(new ApiError(400, 'Cannot start response on an alert that has already been resolved.'));
       }
@@ -2312,7 +2094,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       alert.status = 'In Progress';
       alert.inProgressBy = req.user?._id || null;
@@ -2382,13 +2164,15 @@ class NurseController {
         return next(new ApiError(404, 'Emergency alert not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, alert.patientId);
+
       if (alert.status === 'Resolved' || alert.status === 'Closed') {
         return next(new ApiError(400, 'Cannot escalate an alert that has already been resolved.'));
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       alert.status = 'Escalated';
       alert.urgency = 'Critical';
@@ -2455,13 +2239,15 @@ class NurseController {
         return next(new ApiError(404, 'Emergency alert not found.'));
       }
 
+      await this._assertPatientAuthorized(req.user, alert.patientId);
+
       if (alert.status === 'Resolved' || alert.status === 'Closed') {
         return next(new ApiError(400, 'This emergency alert is already resolved and cleared.'));
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       alert.status = 'Resolved';
       alert.resolvedBy = req.user?._id || null;
@@ -2518,8 +2304,10 @@ class NurseController {
     try {
       let createdCount = 0;
 
-      // 1. Scan abnormal vitals with isAlert: true
-      const alertVitals = await NurseVital.find({ isAlert: true }).sort({ createdAt: -1 }).limit(10);
+      // 1. Scan abnormal vitals with isAlert: true within authorized patient scope
+      const vitalScope = { isAlert: true };
+      await this._applyPatientScopeToQuery(req.user, vitalScope);
+      const alertVitals = await NurseVital.find(vitalScope).sort({ createdAt: -1 }).limit(10);
       for (const v of alertVitals) {
         const existing = await EmergencyAlert.findOne({ sourceRecordId: String(v._id) });
         if (!existing) {
@@ -2607,21 +2395,25 @@ class NurseController {
   /**
    * Helper: Build live clinical handover data for admitted patients in a ward
    */
-  async _compileLiveHandoverData(wardFilter = null) {
+  async _compileLiveHandoverData(wardFilter = null, user = null) {
     const admissionQuery = { status: 'Admitted' };
     if (wardFilter && wardFilter !== 'all' && wardFilter !== 'All Wards') {
       admissionQuery.ward = new RegExp(wardFilter.trim(), 'i');
     }
 
-    const admissions = await InpatientAdmission.find(admissionQuery).sort({ room: 1, bed: 1 });
+    const admissions = await InpatientAdmission.find(
+      this._buildAdmissionScope(user, admissionQuery)
+    ).sort({ room: 1, bed: 1 });
+    const allowedPatientIds = admissions.map((a) => a.patientId);
+    const patientFilter = this._shouldScopeUser(user) ? { patientId: { $in: allowedPatientIds } } : {};
 
     const [allVitals, allMeds, allTasks, allInstructions, allAlerts, allNotes] = await Promise.all([
-      NurseVital.find().sort({ recordedAt: -1, createdAt: -1 }),
-      NurseMedication.find(),
-      NurseCareTask.find({ completed: false }),
-      DoctorInstruction.find({ status: { $in: ['Active', 'Pending Acknowledgement', 'Acknowledged', 'In Progress'] } }),
-      EmergencyAlert.find({ status: { $in: ['Active', 'Acknowledged'] } }),
-      NurseNote.find().sort({ createdAt: -1 }).limit(100),
+      NurseVital.find(patientFilter).sort({ recordedAt: -1, createdAt: -1 }),
+      NurseMedication.find(patientFilter),
+      NurseCareTask.find({ completed: false, ...patientFilter }),
+      DoctorInstruction.find({ status: { $in: ['Active', 'Pending Acknowledgement', 'Acknowledged', 'In Progress'] }, ...patientFilter }),
+      EmergencyAlert.find({ status: { $in: ['Active', 'Acknowledged'] }, ...patientFilter }),
+      NurseNote.find(patientFilter).sort({ createdAt: -1 }).limit(100),
     ]);
 
     // Map each admission to structured patient handover item
@@ -2644,18 +2436,7 @@ class NurseController {
             time: latestVitalDoc.time || 'Recent',
             recordedAt: latestVitalDoc.recordedAt || latestVitalDoc.createdAt || null,
           }
-        : adm.latestVitals || {
-            bp: '120/80',
-            hr: 72,
-            spo2: 98,
-            temp: '98.6°F',
-            rr: 16,
-            glucose: 100,
-            painScore: '0/10',
-            status: 'normal',
-            time: 'Recent',
-            recordedAt: null,
-          };
+        : adm.latestVitals || null;
 
       // Pending meds
       const pMeds = allMeds
@@ -2715,7 +2496,9 @@ class NurseController {
       // Default SBAR
       const situation = `Admitted on ${adm.admissionDate ? new Date(adm.admissionDate).toLocaleDateString() : 'Recent'} under ${adm.doctorName || 'Attending Physician'}. Primary Diagnosis: ${adm.diagnosis || 'Clinical evaluation'}. Acuity rating: ${adm.acuity || 'Stable'}.`;
       const background = `Diet: ${adm.diet || 'Regular'} | Allergies: ${adm.allergies || 'NKDA'} | IV Access: ${adm.ivAccess || 'Saline Lock'} | O2: ${adm.oxygen || 'Room Air'} | Code Status: ${adm.codeStatus || 'Full Code'}.`;
-      const assessment = `Vitals: BP ${latestVitals.bp}, HR ${latestVitals.hr || '—'} bpm, SpO2 ${latestVitals.spo2 ? `${latestVitals.spo2}%` : '—'}, Temp ${latestVitals.temp}, RR ${latestVitals.rr || '—'}. Alert and oriented.`;
+      const assessment = latestVitals
+        ? `Vitals: BP ${latestVitals.bp}, HR ${latestVitals.hr || '—'} bpm, SpO2 ${latestVitals.spo2 ? `${latestVitals.spo2}%` : '—'}, Temp ${latestVitals.temp}, RR ${latestVitals.rr || '—'}. Alert and oriented.`
+        : 'No vitals recorded yet for this shift.';
       const recommendation = pMeds.length > 0 || pTasks.length > 0
         ? `Pending items: ${pMeds.length} med(s) due, ${pTasks.length} task(s). Continue scheduled monitoring.`
         : 'Continue scheduled routine shift monitoring and supportive care.';
@@ -2778,6 +2561,39 @@ class NurseController {
     };
   }
 
+  async _assertHandoverAuthorized(user, handover) {
+    if (!handover || !this._shouldScopeUser(user)) return true;
+    const handoverPatients = Array.isArray(handover.patients) ? handover.patients : [];
+    for (const p of handoverPatients) {
+      if (p?.patientId) {
+        await this._assertPatientAuthorized(user, p.patientId);
+      }
+    }
+    const role = (user?.roleName || user?.role?.name || '').toUpperCase();
+    if (
+      role === 'NURSE' &&
+      handoverPatients.length === 0 &&
+      handover.nurse &&
+      String(handover.nurse) !== String(user._id) &&
+      String(handover.incomingNurse || '') !== String(user._id)
+    ) {
+      throw new ApiError(403, 'Access denied: shift handover belongs to another nurse.');
+    }
+    return true;
+  }
+
+  async _buildHandoverScopeQuery(user) {
+    if (!this._shouldScopeUser(user)) return {};
+    const allowedPatientIds = await this._getAuthorizedPatientIds(user);
+    return {
+      $or: [
+        { 'patients.patientId': { $in: allowedPatientIds } },
+        { nurse: user._id },
+        { incomingNurse: user._id },
+      ],
+    };
+  }
+
   /**
    * GET /api/v1/nurse/handover/live-summary
    * Compile live EHR patient summaries, vitals, orders, tasks, and alerts for current shift handover.
@@ -2785,7 +2601,7 @@ class NurseController {
   async getLiveHandoverSummary(req, res, next) {
     try {
       const { ward } = req.query;
-      const data = await this._compileLiveHandoverData(ward);
+      const data = await this._compileLiveHandoverData(ward, req.user);
       return ApiResponse.success(res, 'Live clinical handover summary compiled', data);
     } catch (error) {
       logger.error('Error compiling live handover summary:', error);
@@ -2796,15 +2612,15 @@ class NurseController {
   /**
    * GET /api/v1/nurse/handover
    * Current shift handover report with history and live stats.
-   * Maintains 100% backward compatibility with test_nurse_dashboard.js.
    */
   async getHandover(req, res, next) {
     try {
       const { status, shift, ward, date, search, history, limit } = req.query;
+      const scopeQuery = await this._buildHandoverScopeQuery(req.user);
 
       // If client requests history list
       if (history === 'true') {
-        const query = {};
+        const query = { ...scopeQuery };
         if (status && status !== 'all' && status !== 'All') {
           query.status = status;
         }
@@ -2819,7 +2635,7 @@ class NurseController {
         }
         if (search && search.trim()) {
           const q = search.trim();
-          query.$or = [
+          const searchOr = [
             { handoverCode: new RegExp(q, 'i') },
             { nurseName: new RegExp(q, 'i') },
             { incomingNurseName: new RegExp(q, 'i') },
@@ -2828,6 +2644,12 @@ class NurseController {
             { 'patients.patientName': new RegExp(q, 'i') },
             { 'patients.patientId': new RegExp(q, 'i') },
           ];
+          if (query.$or) {
+            query.$and = [{ $or: query.$or }, { $or: searchOr }];
+            delete query.$or;
+          } else {
+            query.$or = searchOr;
+          }
         }
 
         const fetchLimit = limit ? Math.min(parseInt(limit, 10) || 50, 100) : 50;
@@ -2842,44 +2664,15 @@ class NurseController {
         });
       }
 
-      // Default behavior: return the latest active or submitted handover
-      let handover = await ShiftHandover.findOne().sort({ createdAt: -1 });
-
-      // If no handover in database at all, auto-create initial handover or live draft
+      // Default behavior: return the latest active or submitted handover within scope (no auto-seeded fake data)
+      const handover = await ShiftHandover.findOne(scopeQuery).sort({ createdAt: -1 });
       if (!handover) {
-        const liveData = await this._compileLiveHandoverData();
-        const nurseName = req.user
-          ? `${req.user.firstName} ${req.user.lastName}, RN`
-          : 'Deva Chitturi, RN';
-
-        handover = await ShiftHandover.create({
-          nurse: req.user?._id || null,
-          nurseName,
-          shift: 'Morning Shift',
-          ward: 'Ward 3A - Medical',
-          patientsCount: liveData.metrics.patientsCount,
-          criticalCount: liveData.metrics.criticalCount,
-          pendingTasksCount: liveData.metrics.pendingTasksCount,
-          pendingMedsCount: liveData.metrics.pendingMedsCount,
-          unacknowledgedInstructionsCount: liveData.metrics.unacknowledgedInstructionsCount,
-          activeAlertsCount: liveData.metrics.activeAlertsCount,
-          status: 'Submitted',
-          submittedAt: new Date(),
-          summary: 'Morning shift handover report completed without acute incidents.',
-          sbar: {
-            situation: '5 inpatients admitted in Ward 3A under continuous monitoring.',
-            background: 'Morning routine care complete. Morning Lisinopril scheduled.',
-            assessment: 'Bed 302-B requires Q2H neurological monitoring. Bed 303-A receiving IV Ceftriaxone.',
-            recommendation: 'Draw blood cultures before Ceftriaxone. Follow up on 11:00 AM Troponin result for Bed 301-A.',
-          },
-          patients: liveData.patients,
-          incomingNurseName: 'Nurse Sarah Connor, RN',
-        });
+        return ApiResponse.success(res, 'No shift handover recorded yet', null);
       }
 
-      // If existing handover has empty patients array, enrich it on the fly
+      // If existing handover has empty patients array, enrich it on the fly from scoped live data
       if (!handover.patients || handover.patients.length === 0) {
-        const liveData = await this._compileLiveHandoverData(handover.ward);
+        const liveData = await this._compileLiveHandoverData(handover.ward, req.user);
         handover.patients = liveData.patients;
         handover.pendingMedsCount = liveData.metrics.pendingMedsCount;
         handover.unacknowledgedInstructionsCount = liveData.metrics.unacknowledgedInstructionsCount;
@@ -2888,7 +2681,10 @@ class NurseController {
       }
 
       // Fetch recent history items for quick navigation in UI
-      const recentHandovers = await ShiftHandover.find({ _id: { $ne: handover._id } })
+      const recentHandovers = await ShiftHandover.find({
+        ...scopeQuery,
+        _id: { $ne: handover._id },
+      })
         .sort({ createdAt: -1 })
         .limit(10)
         .select('handoverCode shift date ward status nurseName incomingNurseName patientsCount createdAt submittedAt acknowledgedAt');
@@ -2921,6 +2717,8 @@ class NurseController {
       if (!handover) {
         return next(new ApiError(404, 'Shift handover record not found.'));
       }
+
+      await this._assertHandoverAuthorized(req.user, handover);
 
       const responseObj = {
         ...handover.toObject({ virtuals: true }),
@@ -2956,12 +2754,13 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       // If updating an existing draft by id
       if (id) {
         const existingDraft = await ShiftHandover.findById(id);
         if (existingDraft) {
+          await this._assertHandoverAuthorized(req.user, existingDraft);
           if (existingDraft.status === 'Acknowledged') {
             return next(new ApiError(400, 'Cannot edit a handover that has already been acknowledged and signed.'));
           }
@@ -3022,10 +2821,15 @@ class NurseController {
       let handoverPatients = patients;
       let metrics = null;
       if (!handoverPatients || !Array.isArray(handoverPatients) || handoverPatients.length === 0) {
-        const liveData = await this._compileLiveHandoverData(ward);
+        const liveData = await this._compileLiveHandoverData(ward, req.user);
         handoverPatients = liveData.patients;
         metrics = liveData.metrics;
       } else {
+        for (const p of handoverPatients) {
+          if (p?.patientId) {
+            await this._assertPatientAuthorized(req.user, p.patientId);
+          }
+        }
         const crit = handoverPatients.filter((p) => ['Critical', 'Monitoring'].includes(p.acuity)).length;
         const taskCnt = handoverPatients.reduce((sum, p) => sum + (p.pendingTasks?.length || 0), 0);
         const medCnt = handoverPatients.reduce((sum, p) => sum + (p.pendingMeds?.length || 0), 0);
@@ -3131,13 +2935,15 @@ class NurseController {
         return next(new ApiError(404, 'Shift handover draft not found.'));
       }
 
+      await this._assertHandoverAuthorized(req.user, handover);
+
       if (handover.status === 'Acknowledged') {
         return next(new ApiError(400, 'Cannot edit a handover that has already been acknowledged and signed.'));
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       if (shift) handover.shift = shift;
       if (shiftTimeRange) handover.shiftTimeRange = shiftTimeRange;
@@ -3206,6 +3012,8 @@ class NurseController {
         return next(new ApiError(404, 'Shift handover record not found.'));
       }
 
+      await this._assertHandoverAuthorized(req.user, handover);
+
       if (handover.status === 'Draft') {
         return next(new ApiError(400, 'Cannot acknowledge a handover that is still in draft state. It must be submitted by the outgoing nurse first.'));
       }
@@ -3220,7 +3028,7 @@ class NurseController {
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       handover.status = 'Acknowledged';
       handover.acknowledgedBy = req.user?._id || null;
@@ -3281,9 +3089,11 @@ class NurseController {
         return next(new ApiError(404, 'Shift handover record not found.'));
       }
 
+      await this._assertHandoverAuthorized(req.user, handover);
+
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       const amendmentObj = {
         author: req.user?._id || null,
@@ -3343,13 +3153,15 @@ class NurseController {
         return next(new ApiError(404, 'Shift handover record not found.'));
       }
 
+      await this._assertHandoverAuthorized(req.user, handover);
+
       if (handover.status === 'Acknowledged') {
         return next(new ApiError(400, 'Cannot cancel a shift handover that has already been signed and acknowledged.'));
       }
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       handover.status = 'Cancelled';
       handover.summary = `${handover.summary || ''} [CANCELLED: ${reason.trim()}]`;
@@ -3393,10 +3205,7 @@ class NurseController {
     try {
       const { patientId, category, search, limit } = req.query;
       const query = {};
-
-      if (patientId && patientId !== 'all') {
-        query.patientId = patientId;
-      }
+      await this._applyPatientScopeToQuery(req.user, query, patientId);
       if (category && category !== 'all' && category !== 'All Categories') {
         query.category = category;
       }
@@ -3450,13 +3259,16 @@ class NurseController {
         return next(new ApiError(400, 'Patient ID and complete SOAP fields (Subjective, Objective, Assessment, Plan) are required.'));
       }
 
-      const admission = await InpatientAdmission.findOne({ patientId, status: 'Admitted' });
+      await this._assertPatientAuthorized(req.user, patientId);
+      const admission = await InpatientAdmission.findOne(
+        this._buildAdmissionScope(req.user, { patientId, status: 'Admitted' })
+      );
       const patientName = admission ? admission.patientName : (req.body.patientName || 'Inpatient');
       const roomBed = admission ? `${admission.room} • ${admission.bed}` : (req.body.roomBed || '');
 
       const nurseName = req.user
         ? `${req.user.firstName} ${req.user.lastName}, RN`
-        : 'Deva Chitturi, RN';
+        : 'Staff Nurse, RN';
 
       const note = new NurseNote({
         patient: admission?.patient || null,

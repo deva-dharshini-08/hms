@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const operationTheatreSchema = new mongoose.Schema(
   {
@@ -183,5 +184,7 @@ operationTheatreSchema.index({ hospital: 1, hospitalBranch: 1, status: 1 });
 operationTheatreSchema.index({ hospital: 1, occupancyStatus: 1 });
 operationTheatreSchema.index({ hospital: 1, 'cleaningDetails.status': 1 });
 operationTheatreSchema.index({ hospital: 1, theatreId: 1 }, { unique: true });
+
+operationTheatreSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('OperationTheatre', operationTheatreSchema);

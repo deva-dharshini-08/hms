@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const shiftAssignmentSchema = new mongoose.Schema(
   {
@@ -128,6 +129,8 @@ const shiftAssignmentSchema = new mongoose.Schema(
 shiftAssignmentSchema.index({ employee: 1, dateStr: 1, shift: 1 }, { unique: true });
 shiftAssignmentSchema.index({ hospital: 1, department: 1, dateStr: 1 });
 shiftAssignmentSchema.index({ hospital: 1, dateStr: 1, shiftCategory: 1 });
+
+shiftAssignmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('ShiftAssignment', shiftAssignmentSchema);
 

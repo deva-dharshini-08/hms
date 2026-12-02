@@ -73,6 +73,39 @@ export default function DashboardLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [liveBranding, setLiveBranding] = useState(user?.hospitalBranding || null);
+  const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLiveBranding(user?.hospitalBranding || null);
+    setBrandLogoFailed(false);
+  }, [user?.hospitalBranding]);
+
+  useEffect(() => {
+    const handleBrandingUpdate = (e) => {
+      if (e.detail) {
+        setLiveBranding((prev) => ({ ...(prev || {}), ...e.detail }));
+        setBrandLogoFailed(false);
+      }
+    };
+    window.addEventListener('hms:branding-updated', handleBrandingUpdate);
+    return () => window.removeEventListener('hms:branding-updated', handleBrandingUpdate);
+  }, []);
+
+  useEffect(() => {
+    if (!liveBranding?.faviconUrl) return;
+    try {
+      let link = document.querySelector("link[rel*='icon']");
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'shortcut icon';
+        document.getElementsByTagName('head')[0].appendChild(link);
+      }
+      link.href = liveBranding.faviconUrl;
+    } catch {
+      // ignore DOM restriction
+    }
+  }, [liveBranding?.faviconUrl]);
 
   // Notification Popover State
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
@@ -568,8 +601,13 @@ export default function DashboardLayout() {
     );
   };
 
+  const brandingVars = liveBranding ? {
+    ...(liveBranding.primaryColor ? { '--brand-primary': liveBranding.primaryColor } : {}),
+    ...(liveBranding.accentColor ? { '--brand-accent': liveBranding.accentColor } : {}),
+  } : undefined;
+
   return (
-    <div className="dashboard-layout">
+    <div className="dashboard-layout" style={brandingVars}>
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div className="dashboard-layout__overlay" onClick={closeSidebar} />
@@ -579,11 +617,23 @@ export default function DashboardLayout() {
       <aside className={`dashboard-layout__sidebar ${roleKey === 'super_admin' ? 'dashboard-layout__sidebar--superadmin' : ''} ${sidebarOpen ? 'dashboard-layout__sidebar--open' : ''}`}>
         <div className="sidebar__header">
           <Link to={currentRoleNav.basePath} className="sidebar__brand" onClick={closeSidebar}>
-            <div className="sidebar__brand-icon">
-              <Heart size={20} strokeWidth={2.5} />
+            <div
+              className="sidebar__brand-icon"
+              style={liveBranding?.primaryColor && (!liveBranding?.logoUrl || brandLogoFailed) ? { backgroundColor: liveBranding.primaryColor } : undefined}
+            >
+              {liveBranding?.logoUrl && !brandLogoFailed ? (
+                <img
+                  src={liveBranding.logoUrl}
+                  alt={liveBranding.hospitalName || 'Hospital Logo'}
+                  style={{ width: '24px', height: '24px', objectFit: 'contain', borderRadius: '4px' }}
+                  onError={() => setBrandLogoFailed(true)}
+                />
+              ) : (
+                <Heart size={20} strokeWidth={2.5} />
+              )}
             </div>
             <div className="sidebar__brand-text-wrap">
-              <span className="sidebar__brand-text">HMS</span>
+              <span className="sidebar__brand-text">{liveBranding?.hospitalName || 'HMS'}</span>
               <span className="sidebar__brand-sub">
                 {roleKey === 'super_admin' ? 'SUPER ADMIN PORTAL' :
                   roleKey === 'hospital_admin' ? 'HOSPITAL ADMIN PORTAL' :

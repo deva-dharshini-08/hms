@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const shiftSchema = new mongoose.Schema(
   {
@@ -131,6 +132,8 @@ const shiftSchema = new mongoose.Schema(
 
 shiftSchema.index({ hospital: 1, code: 1 }, { unique: true });
 shiftSchema.index({ hospital: 1, isActive: 1 });
+
+shiftSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Shift', shiftSchema);
 

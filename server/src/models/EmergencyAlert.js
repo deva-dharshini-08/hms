@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const alertActivitySchema = new mongoose.Schema(
   {
@@ -276,5 +277,7 @@ emergencyAlertSchema.pre('save', function () {
 
 emergencyAlertSchema.index({ patientId: 1, status: 1, createdAt: -1 });
 emergencyAlertSchema.index({ status: 1, createdAt: -1 });
+
+emergencyAlertSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('EmergencyAlert', emergencyAlertSchema);

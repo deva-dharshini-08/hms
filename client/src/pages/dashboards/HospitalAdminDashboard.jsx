@@ -24,7 +24,7 @@
  * 13. Settings (Personal user preferences with global ThemeProvider integration)
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { hospitalAdminService } from '../../services/hospitalAdmin.service';
 import HospitalBranchSettingsTab from './hospitalAdmin/HospitalBranchSettingsTab';
@@ -59,6 +59,7 @@ const VALID_TABS = [
   'services-charges',
   'users',
   'operating-hours',
+  'leaves',
   'branding',
   'system-config',
   'reports',
@@ -87,6 +88,7 @@ export default function HospitalAdminDashboard() {
 
   // 2. Hospital & Branch Settings State (context for currency)
   const [hospitalSettings, setHospitalSettings] = useState(null);
+  const hospitalSettingsRef = useRef(null);
 
 
 
@@ -118,20 +120,25 @@ export default function HospitalAdminDashboard() {
     try {
       if (activeTab === 'dashboard') {
         const res = await hospitalAdminService.getDashboardOverview();
-        setOverview(res.data?.data || null);
+        const payload = res?.data?.data || res?.data || null;
+        setOverview(payload);
       } else if (activeTab === 'hospital-settings') {
         const res = await hospitalAdminService.getHospitalSettings();
-        if (res.data?.data) {
-          setHospitalSettings(res.data.data);
+        const payload = res?.data?.data || res?.data || null;
+        if (payload) {
+          hospitalSettingsRef.current = payload;
+          setHospitalSettings(payload);
         }
       } else if (activeTab === 'services-charges') {
-        if (!hospitalSettings) {
+        if (!hospitalSettingsRef.current) {
           try {
             const sRes = await hospitalAdminService.getHospitalSettings();
-            if (sRes?.data?.data) {
-              setHospitalSettings(sRes.data.data);
+            const payload = sRes?.data?.data || sRes?.data || null;
+            if (payload) {
+              hospitalSettingsRef.current = payload;
+              setHospitalSettings(payload);
             }
-          } catch (_) {
+          } catch {
             // graceful fallback
           }
         }
@@ -141,7 +148,7 @@ export default function HospitalAdminDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, hospitalSettings]);
+  }, [activeTab]);
 
   useEffect(() => {
     loadActiveTabData();

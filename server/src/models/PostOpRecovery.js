@@ -7,6 +7,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const postOpRecoverySchema = new mongoose.Schema(
   {
@@ -506,5 +507,7 @@ postOpRecoverySchema.index({ hospital: 1, surgery: 1 });
 postOpRecoverySchema.index({ hospital: 1, patient: 1, status: 1 });
 postOpRecoverySchema.index({ hospital: 1, recoveryBed: 1, status: 1 });
 postOpRecoverySchema.index({ hospital: 1, admissionTime: -1 });
+
+postOpRecoverySchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('PostOpRecovery', postOpRecoverySchema);

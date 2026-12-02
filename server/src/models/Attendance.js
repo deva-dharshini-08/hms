@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const attendanceSchema = new mongoose.Schema(
   {
@@ -205,6 +206,8 @@ const attendanceSchema = new mongoose.Schema(
 attendanceSchema.index({ employee: 1, dateStr: 1 }, { unique: true });
 attendanceSchema.index({ hospital: 1, dateStr: 1, status: 1 });
 attendanceSchema.index({ hospital: 1, department: 1, dateStr: 1 });
+
+attendanceSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Attendance', attendanceSchema);
 

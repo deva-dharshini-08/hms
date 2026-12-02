@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const supplierSchema = new mongoose.Schema(
   {
@@ -101,6 +102,8 @@ const supplierSchema = new mongoose.Schema(
 
 // Indexes
 supplierSchema.index({ companyName: 'text', contactPerson: 'text', email: 'text' });
+
+supplierSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Supplier', supplierSchema);
 

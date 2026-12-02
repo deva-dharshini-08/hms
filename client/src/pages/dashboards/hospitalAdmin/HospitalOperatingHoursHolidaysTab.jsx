@@ -79,6 +79,29 @@ function parseTimeToMinutes(timeStr) {
   return h * 60 + m;
 }
 
+// Helper: Validate YYYY-MM-DD calendar date
+function isValidYmdDate(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    !isNaN(dt.getTime()) &&
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+// Helper: Classify holiday as Upcoming, Today, or Past using local YYYY-MM-DD
+function getHolidayStatus(dateStr) {
+  if (!dateStr) return { label: 'Scheduled', badgeClass: 'ha-badge--info' };
+  const now = new Date();
+  const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (dateStr === todayYmd) return { label: 'Today', badgeClass: 'ha-badge--warning' };
+  if (dateStr > todayYmd) return { label: 'Upcoming', badgeClass: 'ha-badge--success' };
+  return { label: 'Past', badgeClass: 'ha-badge--secondary' };
+}
+
 // Helper: Format date for clean display
 function formatHolidayDate(dateStr) {
   if (!dateStr) return '—';
@@ -99,7 +122,7 @@ function formatHolidayDate(dateStr) {
       }
     }
     return dateStr;
-  } catch (_) {
+  } catch {
     return dateStr;
   }
 }
@@ -108,6 +131,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
   // ─── 1. State ───
   const [operatingHours, setOperatingHours] = useState([]);
   const [holidays, setHolidays] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -122,12 +146,14 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleError, setScheduleError] = useState('');
 
-  // ─── 3. Add Holiday Modal State ───
+  // ─── 3. Add / Edit Holiday Modal State ───
   const [holidayModalOpen, setHolidayModalOpen] = useState(false);
+  const [editingHoliday, setEditingHoliday] = useState(null);
   const [holidayForm, setHolidayForm] = useState({
     name: '',
     date: '',
     description: '',
+    branchCode: 'ALL',
   });
   const [savingHoliday, setSavingHoliday] = useState(false);
   const [holidayFormError, setHolidayFormError] = useState('');
@@ -152,7 +178,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
     setLoading(true);
     try {
       const res = await hospitalAdminService.getOperatingHoursAndHolidays();
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
 
       // Ensure all 7 days Monday-Sunday exist in standard order
       const rawHours = data.operatingHours || [];
@@ -184,6 +210,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
         String(a.date).localeCompare(String(b.date))
       );
       setHolidays(sortedHolidays);
+      setBranches(Array.isArray(data.branches) ? data.branches : []);
     } catch (err) {
       showError(err.response?.data?.message || 'Failed to load operating hours and holidays.');
     } finally {
@@ -257,7 +284,8 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
       });
 
       // Update state with backend response
-      const savedHours = res.data?.data || updatedList;
+      const savedHoursPayload = res?.data?.data || res?.data;
+      const savedHours = Array.isArray(savedHoursPayload) ? savedHoursPayload : updatedList;
       const normalizedSaved = DAYS_OF_WEEK.map((d) => {
         const found = savedHours.find(
           (h) => String(h.day).toLowerCase() === d.toLowerCase()
@@ -285,9 +313,22 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
     }
   };
 
-  // ─── Add Holiday Handlers ───
+  // ─── Add / Edit Holiday Handlers ───
   const handleOpenAddHoliday = () => {
-    setHolidayForm({ name: '', date: '', description: '' });
+    setEditingHoliday(null);
+    setHolidayForm({ name: '', date: '', description: '', branchCode: 'ALL' });
+    setHolidayFormError('');
+    setHolidayModalOpen(true);
+  };
+
+  const handleOpenEditHoliday = (holiday) => {
+    setEditingHoliday(holiday);
+    setHolidayForm({
+      name: holiday.name || '',
+      date: holiday.date || '',
+      description: holiday.description || '',
+      branchCode: (holiday.branchCode || 'ALL').toUpperCase(),
+    });
     setHolidayFormError('');
     setHolidayModalOpen(true);
   };
@@ -295,6 +336,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
   const handleCloseAddHoliday = () => {
     if (savingHoliday) return;
     setHolidayModalOpen(false);
+    setEditingHoliday(null);
     setHolidayFormError('');
   };
 
@@ -304,6 +346,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
 
     const trimmedName = holidayForm.name.trim();
     const trimmedDate = holidayForm.date.trim();
+    const selectedBranch = (holidayForm.branchCode || 'ALL').trim().toUpperCase() || 'ALL';
 
     if (!trimmedName) {
       setHolidayFormError('Holiday name is required.');
@@ -313,34 +356,55 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
       setHolidayFormError('Holiday date is required.');
       return;
     }
+    if (!isValidYmdDate(trimmedDate)) {
+      setHolidayFormError('Please enter a valid calendar date (YYYY-MM-DD).');
+      return;
+    }
 
-    // Client-side duplicate check
-    const isDuplicate = holidays.some((h) => h.date === trimmedDate);
+    // Client-side duplicate check (per date + branch, excluding current record when editing)
+    const isDuplicate = holidays.some(
+      (h) =>
+        h.date === trimmedDate &&
+        (String(h.branchCode || 'ALL').toUpperCase() === selectedBranch) &&
+        (!editingHoliday || String(h._id) !== String(editingHoliday._id))
+    );
     if (isDuplicate) {
-      setHolidayFormError(`A holiday is already scheduled for ${trimmedDate}.`);
+      const scopeLabel = selectedBranch === 'ALL' ? 'All Branches' : selectedBranch;
+      setHolidayFormError(`A holiday is already scheduled for ${trimmedDate} (${scopeLabel}).`);
       return;
     }
 
     setSavingHoliday(true);
     try {
-      const res = await hospitalAdminService.saveHoliday({
+      const payload = {
         name: trimmedName,
         date: trimmedDate,
         description: holidayForm.description.trim(),
-      });
+        branchCode: selectedBranch,
+      };
+      if (editingHoliday?._id) {
+        payload.id = editingHoliday._id;
+      }
 
-      const updatedHolidays = res.data?.data || [];
-      const sorted = [...updatedHolidays].sort((a, b) =>
-        String(a.date).localeCompare(String(b.date))
-      );
-      setHolidays(sorted);
+      const res = await hospitalAdminService.saveHoliday(payload);
+      const rawUpdated = res?.data?.data || res?.data;
+      if (Array.isArray(rawUpdated)) {
+        const sorted = [...rawUpdated].sort((a, b) =>
+          String(a.date).localeCompare(String(b.date))
+        );
+        setHolidays(sorted);
+      } else {
+        await fetchData();
+      }
+
       setHolidayModalOpen(false);
-      setHolidayForm({ name: '', date: '', description: '' });
-      showSuccess('Holiday added successfully.');
+      setEditingHoliday(null);
+      setHolidayForm({ name: '', date: '', description: '', branchCode: 'ALL' });
+      showSuccess(editingHoliday ? 'Holiday updated successfully.' : 'Holiday added successfully.');
       if (onScheduleChange) onScheduleChange();
     } catch (err) {
       setHolidayFormError(
-        err.response?.data?.message || 'Failed to add holiday.'
+        err.response?.data?.message || (editingHoliday ? 'Failed to update holiday.' : 'Failed to add holiday.')
       );
     } finally {
       setSavingHoliday(false);
@@ -353,7 +417,10 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
     setDeletingHoliday(true);
     try {
       const res = await hospitalAdminService.deleteHoliday(deleteConfirmHoliday._id);
-      const updatedHolidays = res.data?.data || holidays.filter((h) => h._id !== deleteConfirmHoliday._id);
+      const rawUpdated = res?.data?.data || res?.data;
+      const updatedHolidays = Array.isArray(rawUpdated)
+        ? rawUpdated
+        : holidays.filter((h) => h._id !== deleteConfirmHoliday._id);
       const sorted = [...updatedHolidays].sort((a, b) =>
         String(a.date).localeCompare(String(b.date))
       );
@@ -736,55 +803,83 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
               <table className="ha-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '35%' }}>Holiday Name</th>
+                    <th style={{ width: '25%' }}>Holiday Name</th>
                     <th style={{ width: '25%' }}>Date</th>
-                    <th style={{ width: '30%' }}>Description</th>
-                    <th style={{ width: '10%', textAlign: 'right' }}>Action</th>
+                    <th style={{ width: '15%' }}>Branch</th>
+                    <th style={{ width: '23%' }}>Description</th>
+                    <th style={{ width: '12%', textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {holidays.map((h) => (
-                    <tr key={h._id || h.date}>
-                      <td>
-                        <strong style={{ color: 'var(--text-primary)' }}>{h.name}</strong>
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span
-                            style={{
-                              fontFamily: 'monospace',
-                              fontSize: '0.8125rem',
-                              background: 'var(--bg-surface)',
-                              padding: '0.15rem 0.45rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--border-color)',
-                            }}
-                          >
-                            {h.date}
+                  {holidays.map((h) => {
+                    const statusInfo = getHolidayStatus(h.date);
+                    const branchCode = (h.branchCode || 'ALL').toUpperCase();
+                    const branchObj = branches.find((b) => String(b.code || '').toUpperCase() === branchCode);
+                    const branchLabel = branchCode === 'ALL' ? 'All Branches' : (branchObj ? `${branchObj.name} (${branchCode})` : branchCode);
+                    return (
+                      <tr key={h._id || `${h.date}-${branchCode}`}>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <strong style={{ color: 'var(--text-primary)' }}>{h.name}</strong>
+                            <span className={`ha-badge ${statusInfo.badgeClass}`} style={{ fontSize: '0.7rem' }}>
+                              {statusInfo.label}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                fontFamily: 'monospace',
+                                fontSize: '0.8125rem',
+                                background: 'var(--bg-surface)',
+                                padding: '0.15rem 0.45rem',
+                                borderRadius: '4px',
+                                border: '1px solid var(--border-color)',
+                              }}
+                            >
+                              {h.date}
+                            </span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                              ({formatHolidayDate(h.date)})
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="ha-badge ha-badge--info" style={{ fontSize: '0.75rem' }}>
+                            {branchLabel}
                           </span>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            ({formatHolidayDate(h.date)})
+                        </td>
+                        <td>
+                          <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                            {h.description || '—'}
                           </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                          {h.description || '—'}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          className="ha-btn ha-btn--danger ha-btn--sm"
-                          onClick={() => setDeleteConfirmHoliday(h)}
-                          title={`Remove ${h.name}`}
-                          aria-label={`Remove holiday ${h.name}`}
-                          style={{ padding: '0.35rem 0.5rem' }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                            <button
+                              className="ha-btn ha-btn--secondary ha-btn--sm"
+                              onClick={() => handleOpenEditHoliday(h)}
+                              title={`Edit ${h.name}`}
+                              aria-label={`Edit holiday ${h.name}`}
+                              style={{ padding: '0.35rem 0.5rem' }}
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              className="ha-btn ha-btn--danger ha-btn--sm"
+                              onClick={() => setDeleteConfirmHoliday(h)}
+                              title={`Remove ${h.name}`}
+                              aria-label={`Remove holiday ${h.name}`}
+                              style={{ padding: '0.35rem 0.5rem' }}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -851,7 +946,7 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
             <div className="ha-modal__header">
               <h3 id="add-holiday-title" className="ha-modal__title">
                 <Calendar size={18} color="#0891B2" />
-                Add Holiday
+                {editingHoliday ? 'Edit Holiday' : 'Add Holiday'}
               </h3>
               <button
                 className="ha-modal__close"
@@ -910,6 +1005,25 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
                 </div>
 
                 <div className="ha-form-group" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="holiday-branch">Applicable Branch</label>
+                  <select
+                    id="holiday-branch"
+                    value={holidayForm.branchCode}
+                    onChange={(e) =>
+                      setHolidayForm((prev) => ({ ...prev, branchCode: e.target.value }))
+                    }
+                    disabled={savingHoliday}
+                  >
+                    <option value="ALL">All Branches</option>
+                    {branches.map((b) => (
+                      <option key={b._id || b.code} value={String(b.code || '').toUpperCase()}>
+                        {b.name} ({b.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="ha-form-group" style={{ marginTop: '1rem' }}>
                   <label htmlFor="holiday-description">Description (Optional)</label>
                   <input
                     id="holiday-description"
@@ -940,10 +1054,10 @@ export default function HospitalOperatingHoursHolidaysTab({ onScheduleChange }) 
                 >
                   {savingHoliday ? (
                     <>
-                      <Loader2 size={14} className="ha-spinner" /> Adding...
+                      <Loader2 size={14} className="ha-spinner" /> {editingHoliday ? 'Saving...' : 'Adding...'}
                     </>
                   ) : (
-                    'Add Holiday'
+                    editingHoliday ? 'Save Changes' : 'Add Holiday'
                   )}
                 </button>
               </div>

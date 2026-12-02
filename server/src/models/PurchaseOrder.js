@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const poItemSchema = new mongoose.Schema(
   {
@@ -164,6 +165,8 @@ const purchaseOrderSchema = new mongoose.Schema(
 
 // Indexes
 purchaseOrderSchema.index({ poNumber: 1, supplierName: 1, status: 1 });
+
+purchaseOrderSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('PurchaseOrder', purchaseOrderSchema);
 

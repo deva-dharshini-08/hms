@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const payslipSchema = new mongoose.Schema(
   {
@@ -205,6 +206,8 @@ payslipSchema.pre('save', function (next) {
 
 payslipSchema.index({ hospital: 1, employee: 1, period: 1 }, { unique: true });
 payslipSchema.index({ hospital: 1, period: 1 });
+
+payslipSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Payslip', payslipSchema);
 

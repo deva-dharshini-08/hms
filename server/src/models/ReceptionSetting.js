@@ -9,6 +9,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const receptionSettingSchema = new mongoose.Schema(
   {
@@ -333,6 +334,8 @@ receptionSettingSchema.statics.getOrCreateSettings = async function (hospitalId,
 
   return settings;
 };
+
+receptionSettingSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('ReceptionSetting', receptionSettingSchema);
 

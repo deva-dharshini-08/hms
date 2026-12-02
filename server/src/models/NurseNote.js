@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const nurseNoteSchema = new mongoose.Schema(
   {
@@ -67,5 +68,7 @@ const nurseNoteSchema = new mongoose.Schema(
 );
 
 nurseNoteSchema.index({ patientId: 1, createdAt: -1 });
+
+nurseNoteSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('NurseNote', nurseNoteSchema);

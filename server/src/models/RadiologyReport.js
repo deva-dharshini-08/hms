@@ -7,6 +7,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const radiologyReportSchema = new mongoose.Schema(
   {
@@ -851,5 +852,7 @@ radiologyReportSchema.index({ assignedRadiologist: 1, status: 1 });
 radiologyReportSchema.index({ onHold: 1, isDelayed: 1 });
 radiologyReportSchema.index({ patient: 1, createdAt: -1 });
 radiologyReportSchema.index({ hospital: 1, hospitalBranch: 1 });
+
+radiologyReportSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('RadiologyReport', radiologyReportSchema);

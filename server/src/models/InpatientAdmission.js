@@ -7,6 +7,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const inpatientAdmissionSchema = new mongoose.Schema(
   {
@@ -344,5 +345,7 @@ inpatientAdmissionSchema.virtual('lastVitals').get(function () {
 inpatientAdmissionSchema.index({ admissionDate: -1, status: 1 });
 inpatientAdmissionSchema.index({ hospitalBranch: 1, ward: 1, status: 1 });
 inpatientAdmissionSchema.index({ status: 1, hospitalBranch: 1, assignedNurse: 1 });
+
+inpatientAdmissionSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('InpatientAdmission', inpatientAdmissionSchema);

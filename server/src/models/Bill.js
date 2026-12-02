@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const billItemSchema = new mongoose.Schema(
   {
@@ -566,5 +567,7 @@ billSchema.virtual('billNumber').get(function () {
 
 billSchema.index({ patient: 1, createdAt: -1 });
 billSchema.index({ status: 1, createdAt: -1 });
+
+billSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Bill', billSchema);

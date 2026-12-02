@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const payrollSchema = new mongoose.Schema(
   {
@@ -165,6 +166,8 @@ const payrollSchema = new mongoose.Schema(
 
 payrollSchema.index({ hospital: 1, period: 1 });
 payrollSchema.index({ hospital: 1, status: 1 });
+
+payrollSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Payroll', payrollSchema);
 

@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const otEquipmentSchema = new mongoose.Schema(
   {
@@ -94,6 +95,8 @@ const otEquipmentSchema = new mongoose.Schema(
 
 otEquipmentSchema.index({ hospital: 1, hospitalBranch: 1, status: 1 });
 otEquipmentSchema.index({ hospital: 1, equipmentId: 1 }, { unique: true });
+
+otEquipmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('OTEquipment', otEquipmentSchema);
 

@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const departmentSchema = new mongoose.Schema(
   {
@@ -60,5 +61,7 @@ const departmentSchema = new mongoose.Schema(
 // Unique code and name per hospital (compound index)
 departmentSchema.index({ hospital: 1, code: 1 }, { unique: true });
 departmentSchema.index({ hospital: 1, name: 1 });
+
+departmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Department', departmentSchema);

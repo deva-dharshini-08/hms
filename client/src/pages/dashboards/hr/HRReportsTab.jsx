@@ -131,8 +131,9 @@ export default function HRReportsTab({ user, onNavigateTab }) {
     setLoadingSummary(true);
     try {
       const res = await hrService.getHRReportsSummary({ period, department, branch });
-      if (res?.data?.data) {
-        setSummaryData(res.data.data);
+      const summaryPayload = res?.data?.data || res?.data || null;
+      if (summaryPayload) {
+        setSummaryData(summaryPayload);
       }
     } catch (err) {
       console.error('Failed to load HR reports summary:', err);
@@ -161,8 +162,9 @@ export default function HRReportsTab({ user, onNavigateTab }) {
       }
 
       const res = await hrService.getHRReports(params);
-      if (res?.data?.data) {
-        setReportData(res.data.data);
+      const reportPayload = res?.data?.data || res?.data || null;
+      if (reportPayload) {
+        setReportData(reportPayload);
       }
     } catch (err) {
       console.error('Failed to generate HR report:', err);

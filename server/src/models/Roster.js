@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const rosterSchema = new mongoose.Schema(
   {
@@ -105,6 +106,8 @@ const rosterSchema = new mongoose.Schema(
 
 rosterSchema.index({ hospital: 1, department: 1, startDate: 1, endDate: 1 });
 rosterSchema.index({ hospital: 1, status: 1 });
+
+rosterSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Roster', rosterSchema);
 

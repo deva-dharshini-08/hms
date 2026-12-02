@@ -32,19 +32,33 @@ import {
   Image as ImageIcon,
   ExternalLink,
   Info,
+  Upload,
 } from 'lucide-react';
 import { hospitalAdminService } from '../../../services/hospitalAdmin.service';
 
 const DEFAULT_BRANDING = {
+  hospitalName: '',
   logoUrl: '',
   faviconUrl: '',
   primaryColor: '#0891B2',
   accentColor: '#0F172A',
-  headerText: 'Hospital Management System',
-  footerText: '© 2026 HMS Medical Center. All rights reserved.',
+  headerText: '',
+  footerText: '',
 };
 
 const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const MAX_UPLOAD_BYTES = 350 * 1024; // 350 KB
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon'];
+
+function isValidBrandingAssetUrl(val) {
+  if (!val) return true;
+  return (
+    val.startsWith('http://') ||
+    val.startsWith('https://') ||
+    val.startsWith('/') ||
+    /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[a-zA-Z0-9+/=]+$/i.test(val)
+  );
+}
 
 export default function HospitalBrandingTab({ onBrandingChange, initialHospitalName = '' }) {
   // ─── 1. State ───
@@ -75,17 +89,19 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
       const res = await hospitalAdminService.getBranding();
       const data = res?.data?.data || res?.data || {};
 
+      const resolvedHospitalName = data.hospitalName || initialHospitalName || '';
       const loaded = {
+        hospitalName: resolvedHospitalName,
         logoUrl: data.logoUrl || '',
         faviconUrl: data.faviconUrl || '',
         primaryColor: data.primaryColor || DEFAULT_BRANDING.primaryColor,
         accentColor: data.accentColor || DEFAULT_BRANDING.accentColor,
-        headerText: data.headerText !== undefined ? data.headerText : DEFAULT_BRANDING.headerText,
-        footerText: data.footerText !== undefined ? data.footerText : DEFAULT_BRANDING.footerText,
+        headerText: data.headerText !== undefined && data.headerText !== '' ? data.headerText : resolvedHospitalName,
+        footerText: data.footerText !== undefined ? data.footerText : '',
       };
 
-      if (data.hospitalName) {
-        setHospitalName(data.hospitalName);
+      if (resolvedHospitalName) {
+        setHospitalName(resolvedHospitalName);
       }
 
       setFormData(loaded);
@@ -101,7 +117,7 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialHospitalName]);
 
   useEffect(() => {
     fetchBranding();
@@ -117,6 +133,7 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
   // ─── 3. Unsaved Changes Calculation ───
   const isDirty = useMemo(() => {
     return (
+      formData.hospitalName !== savedData.hospitalName ||
       formData.logoUrl !== savedData.logoUrl ||
       formData.faviconUrl !== savedData.faviconUrl ||
       formData.primaryColor !== savedData.primaryColor ||
@@ -169,6 +186,9 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
       });
     }
 
+    if (field === 'hospitalName') {
+      setHospitalName(value);
+    }
     if (field === 'logoUrl') {
       setLogoLoadError(false);
     }
@@ -177,19 +197,62 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
     }
   };
 
+  const handleImageFileUpload = (field, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setValidationErrors((prev) => ({
+        ...prev,
+        [field]: 'Unsupported image format. Please upload PNG, JPG, WEBP, SVG, or ICO.',
+      }));
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setValidationErrors((prev) => ({
+        ...prev,
+        [field]: 'Image file is too large. Maximum allowed size is 350 KB.',
+      }));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        handleFieldChange(field, reader.result);
+      }
+    };
+    reader.onerror = () => {
+      setValidationErrors((prev) => ({
+        ...prev,
+        [field]: 'Failed to read image file.',
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   // ─── 6. Validation ───
   const validateForm = () => {
     const errors = {};
 
-    if (formData.primaryColor && !HEX_COLOR_REGEX.test(formData.primaryColor.trim())) {
+    if (!formData.hospitalName || !formData.hospitalName.trim()) {
+      errors.hospitalName = 'Hospital name is required.';
+    } else if (formData.hospitalName.trim().length > 150) {
+      errors.hospitalName = 'Hospital name cannot exceed 150 characters.';
+    }
+
+    if (!formData.primaryColor || !HEX_COLOR_REGEX.test(formData.primaryColor.trim())) {
       errors.primaryColor = 'Must be a valid hex color code (e.g. #0891B2)';
     }
 
-    if (formData.accentColor && !HEX_COLOR_REGEX.test(formData.accentColor.trim())) {
+    if (!formData.accentColor || !HEX_COLOR_REGEX.test(formData.accentColor.trim())) {
       errors.accentColor = 'Must be a valid hex color code (e.g. #0F172A)';
     }
 
-    if (formData.headerText && formData.headerText.length > 150) {
+    if (!formData.headerText || !formData.headerText.trim()) {
+      errors.headerText = 'Header text is required.';
+    } else if (formData.headerText.length > 150) {
       errors.headerText = 'Header text cannot exceed 150 characters';
     }
 
@@ -197,18 +260,15 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
       errors.footerText = 'Footer text cannot exceed 250 characters';
     }
 
-    // Basic URL check if provided
     if (formData.logoUrl && formData.logoUrl.trim() !== '') {
-      const url = formData.logoUrl.trim();
-      if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('/')) {
-        errors.logoUrl = 'Logo URL must start with https://, http://, or /';
+      if (!isValidBrandingAssetUrl(formData.logoUrl.trim())) {
+        errors.logoUrl = 'Logo must be a valid https://, http://, /, or uploaded image';
       }
     }
 
     if (formData.faviconUrl && formData.faviconUrl.trim() !== '') {
-      const url = formData.faviconUrl.trim();
-      if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('/')) {
-        errors.faviconUrl = 'Favicon URL must start with https://, http://, or /';
+      if (!isValidBrandingAssetUrl(formData.faviconUrl.trim())) {
+        errors.faviconUrl = 'Favicon must be a valid https://, http://, /, or uploaded image';
       }
     }
 
@@ -230,6 +290,7 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
 
     try {
       const payload = {
+        hospitalName: formData.hospitalName.trim(),
         logoUrl: formData.logoUrl.trim(),
         faviconUrl: formData.faviconUrl.trim(),
         primaryColor: formData.primaryColor.trim(),
@@ -239,21 +300,19 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
       };
 
       const res = await hospitalAdminService.updateBranding(payload);
-      const updated = res?.data?.data || payload;
+      const updated = res?.data?.data || res?.data || payload;
 
       const normalized = {
+        hospitalName: updated.hospitalName || payload.hospitalName,
         logoUrl: updated.logoUrl || '',
         faviconUrl: updated.faviconUrl || '',
         primaryColor: updated.primaryColor || DEFAULT_BRANDING.primaryColor,
         accentColor: updated.accentColor || DEFAULT_BRANDING.accentColor,
-        headerText: updated.headerText !== undefined ? updated.headerText : DEFAULT_BRANDING.headerText,
-        footerText: updated.footerText !== undefined ? updated.footerText : DEFAULT_BRANDING.footerText,
+        headerText: updated.headerText !== undefined ? updated.headerText : payload.headerText,
+        footerText: updated.footerText !== undefined ? updated.footerText : payload.footerText,
       };
 
-      if (updated.hospitalName) {
-        setHospitalName(updated.hospitalName);
-      }
-
+      setHospitalName(normalized.hospitalName);
       setFormData(normalized);
       setSavedData(normalized);
       setSuccessMsg('Hospital branding updated successfully.');
@@ -262,6 +321,9 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
       if (normalized.faviconUrl) {
         applyDynamicFavicon(normalized.faviconUrl);
       }
+
+      // Broadcast branding update to DashboardLayout and other portal components
+      window.dispatchEvent(new CustomEvent('hms:branding-updated', { detail: normalized }));
 
       // Notify parent if needed
       if (onBrandingChange) {
@@ -283,6 +345,7 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
   // ─── 8. Reset / Cancel Handler ───
   const handleReset = () => {
     setFormData({ ...savedData });
+    setHospitalName(savedData.hospitalName || '');
     setValidationErrors({});
     setLogoLoadError(false);
     setFaviconLoadError(false);
@@ -347,10 +410,12 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
 
           <div className="ha-panel__body">
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {/* 1. Hospital Name (Read-only, owned by Hospital Settings) */}
+              {/* 1. Hospital Name (Synced with Hospital & Branch Settings) */}
               <div className="ha-form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                  <label style={{ margin: 0, fontWeight: 600, fontSize: '0.875rem' }}>Hospital Name</label>
+                  <label htmlFor="branding-hospital-name" style={{ margin: 0, fontWeight: 600, fontSize: '0.875rem' }}>
+                    Hospital Name <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
                   <span
                     style={{
                       fontSize: '0.72rem',
@@ -360,33 +425,63 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
                       borderRadius: '4px',
                     }}
                   >
-                    Managed in Hospital & Branch Settings
+                    Synced with Hospital &amp; Branch Settings
                   </span>
                 </div>
                 <input
+                  id="branding-hospital-name"
                   type="text"
-                  value={hospitalName || 'Hospital Medical Center'}
-                  readOnly
-                  disabled
-                  aria-readonly="true"
+                  required
+                  placeholder="Enter hospital name"
+                  value={formData.hospitalName}
+                  onChange={(e) => handleFieldChange('hospitalName', e.target.value)}
                   style={{
-                    opacity: 0.85,
-                    cursor: 'not-allowed',
-                    backgroundColor: 'var(--bg-surface, rgba(15, 23, 42, 0.05))',
-                    border: '1px solid var(--border-color)',
+                    borderColor: validationErrors.hospitalName ? '#ef4444' : undefined,
                   }}
-                  title="Hospital name is configured in Hospital & Branch Settings"
                 />
+                {validationErrors.hospitalName && (
+                  <span style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '0.25rem', display: 'block' }}>
+                    {validationErrors.hospitalName}
+                  </span>
+                )}
               </div>
 
-              {/* 2. Logo URL */}
+              {/* 2. Logo URL or Upload */}
               <div className="ha-form-group">
-                <label style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.35rem', display: 'block' }}>
-                  Logo URL
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontWeight: 600, fontSize: '0.875rem', margin: 0 }}>
+                    Hospital Logo
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <label
+                      htmlFor="branding-logo-upload"
+                      className="ha-btn ha-btn--secondary ha-btn--sm"
+                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}
+                    >
+                      <Upload size={13} />
+                      Upload Logo
+                    </label>
+                    <input
+                      id="branding-logo-upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={(e) => handleImageFileUpload('logoUrl', e)}
+                      style={{ display: 'none' }}
+                    />
+                    {formData.logoUrl && (
+                      <button
+                        type="button"
+                        className="ha-btn ha-btn--secondary ha-btn--sm"
+                        onClick={() => handleFieldChange('logoUrl', '')}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <input
                   type="text"
-                  placeholder="https://example.com/logo.png or /assets/logo.png"
+                  placeholder="https://example.com/logo.png, /assets/logo.png, or upload an image"
                   value={formData.logoUrl}
                   onChange={(e) => handleFieldChange('logoUrl', e.target.value)}
                   style={{
@@ -456,15 +551,43 @@ export default function HospitalBrandingTab({ onBrandingChange, initialHospitalN
                 </div>
               </div>
 
-              {/* 3. Favicon URL */}
+              {/* 3. Favicon URL or Upload */}
               <div className="ha-form-group">
-                <label style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.35rem', display: 'block' }}>
-                  Favicon URL
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontWeight: 600, fontSize: '0.875rem', margin: 0 }}>
+                    Favicon
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <label
+                      htmlFor="branding-favicon-upload"
+                      className="ha-btn ha-btn--secondary ha-btn--sm"
+                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}
+                    >
+                      <Upload size={13} />
+                      Upload Favicon
+                    </label>
+                    <input
+                      id="branding-favicon-upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+                      onChange={(e) => handleImageFileUpload('faviconUrl', e)}
+                      style={{ display: 'none' }}
+                    />
+                    {formData.faviconUrl && (
+                      <button
+                        type="button"
+                        className="ha-btn ha-btn--secondary ha-btn--sm"
+                        onClick={() => handleFieldChange('faviconUrl', '')}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <input
                     type="text"
-                    placeholder="https://example.com/favicon.ico or /favicon.ico"
+                    placeholder="https://example.com/favicon.ico, /favicon.ico, or upload an icon"
                     value={formData.faviconUrl}
                     onChange={(e) => handleFieldChange('faviconUrl', e.target.value)}
                     style={{

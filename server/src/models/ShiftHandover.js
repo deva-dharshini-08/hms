@@ -9,6 +9,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const patientHandoverSchema = new mongoose.Schema(
   {
@@ -330,5 +331,7 @@ shiftHandoverSchema.pre('save', function () {
 
 shiftHandoverSchema.index({ nurse: 1, createdAt: -1 });
 shiftHandoverSchema.index({ status: 1, createdAt: -1 });
+
+shiftHandoverSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('ShiftHandover', shiftHandoverSchema);

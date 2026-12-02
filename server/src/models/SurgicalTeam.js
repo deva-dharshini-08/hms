@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const surgicalTeamSchema = new mongoose.Schema(
   {
@@ -179,6 +180,8 @@ surgicalTeamSchema.index({ hospital: 1, teamCode: 1 }, { unique: true });
 surgicalTeamSchema.index({ hospital: 1, department: 1 });
 surgicalTeamSchema.index({ hospital: 1, teamLeader: 1 });
 surgicalTeamSchema.index({ 'members.staff': 1 });
+
+surgicalTeamSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('SurgicalTeam', surgicalTeamSchema);
 

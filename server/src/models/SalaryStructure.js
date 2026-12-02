@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const salaryStructureSchema = new mongoose.Schema(
   {
@@ -216,6 +217,8 @@ salaryStructureSchema.pre('save', function (next) {
 });
 
 salaryStructureSchema.index({ hospital: 1, employee: 1 }, { unique: true });
+
+salaryStructureSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('SalaryStructure', salaryStructureSchema);
 

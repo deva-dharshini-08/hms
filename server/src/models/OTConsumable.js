@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const otConsumableSchema = new mongoose.Schema(
   {
@@ -87,6 +88,8 @@ const otConsumableSchema = new mongoose.Schema(
 
 otConsumableSchema.index({ hospital: 1, hospitalBranch: 1, isLowStock: 1 });
 otConsumableSchema.index({ hospital: 1, itemCode: 1 }, { unique: true });
+
+otConsumableSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('OTConsumable', otConsumableSchema);
 

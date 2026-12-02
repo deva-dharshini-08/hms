@@ -7,6 +7,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const surgerySchema = new mongoose.Schema(
   {
@@ -413,5 +414,7 @@ surgerySchema.index({ operationTheatre: 1, scheduledDateStr: 1 });
 surgerySchema.index({ leadSurgeon: 1, scheduledDateStr: 1 });
 surgerySchema.index({ anesthetist: 1, scheduledDateStr: 1 });
 surgerySchema.index({ scrubNurse: 1, scheduledDateStr: 1 });
+
+surgerySchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Surgery', surgerySchema);

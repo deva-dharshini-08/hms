@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const leaveSchema = new mongoose.Schema(
   {
@@ -244,5 +245,7 @@ leaveSchema.pre('validate', function () {
 leaveSchema.index({ doctor: 1, startDate: 1, endDate: 1, status: 1 });
 leaveSchema.index({ employee: 1, startDate: 1, endDate: 1, status: 1 });
 leaveSchema.index({ hospital: 1, status: 1, startDate: 1 });
+
+leaveSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Leave', leaveSchema);

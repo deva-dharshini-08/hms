@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const bedSchema = new mongoose.Schema(
   {
@@ -96,6 +97,8 @@ const bedSchema = new mongoose.Schema(
 
 // Compound index to ensure uniqueness of bedNumber within a room, ward, and branch
 bedSchema.index({ ward: 1, room: 1, bedNumber: 1, hospitalBranch: 1 }, { unique: true });
+
+bedSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Bed', bedSchema);
 

@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const nurseFluidLogSchema = new mongoose.Schema(
   {
@@ -82,6 +83,8 @@ const nurseFluidLogSchema = new mongoose.Schema(
 );
 
 nurseFluidLogSchema.index({ patientId: 1, recordedAt: -1 });
+
+nurseFluidLogSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('NurseFluidLog', nurseFluidLogSchema);
 

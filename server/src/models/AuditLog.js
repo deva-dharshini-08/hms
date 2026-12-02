@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const auditLogSchema = new mongoose.Schema(
   {
@@ -69,5 +70,7 @@ const auditLogSchema = new mongoose.Schema(
 auditLogSchema.index({ hospital: 1, createdAt: -1 });
 auditLogSchema.index({ user: 1, createdAt: -1 });
 auditLogSchema.index({ module: 1, action: 1 });
+
+auditLogSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('AuditLog', auditLogSchema);

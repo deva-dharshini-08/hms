@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const deliveryAttemptSchema = new mongoose.Schema(
   {
@@ -248,5 +249,7 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+
+notificationSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Notification', notificationSchema);

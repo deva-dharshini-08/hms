@@ -174,18 +174,40 @@ class HospitalAdminController {
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
 
-      // Hospital-scoped staff IDs
+      // Hospital-scoped staff IDs (aligned with Users & Staff listing)
+      const hasValidRequesterId = Boolean(req.user?._id && mongoose.Types.ObjectId.isValid(req.user._id));
+      const staffScopeOr = [{ hospital: hospitalId }, { hospitalId: hospitalId }];
+      if (hasValidRequesterId) {
+        staffScopeOr.push({ createdBy: req.user._id });
+      }
+
       const hospitalStaff = await User.find({
-        $or: [{ hospital: hospitalId }, { hospitalId: hospitalId }],
-        roleName: { $ne: 'PATIENT' },
+        $or: staffScopeOr,
+        roleName: { $nin: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'PATIENT'] },
       }).select('_id roleName isActive status');
 
+      const isStaffActive = (s) => Boolean(s.isActive) && s.status === 'active';
       const totalStaff = hospitalStaff.length;
-      const activeStaff = hospitalStaff.filter((s) => s.isActive && s.status === 'active').length;
-      const doctorsCount = hospitalStaff.filter((s) => s.roleName === 'DOCTOR' && s.isActive).length;
-      const nursesCount = hospitalStaff.filter((s) => s.roleName === 'NURSE' && s.isActive).length;
-      const hospitalDoctorIds = hospitalStaff.filter((s) => s.roleName === 'DOCTOR').map((d) => d._id);
+      const activeStaff = hospitalStaff.filter(isStaffActive).length;
+      const doctorsCount = hospitalStaff.filter((s) => (s.roleName || '').toUpperCase() === 'DOCTOR' && isStaffActive(s)).length;
+      const nursesCount = hospitalStaff.filter((s) => (s.roleName || '').toUpperCase() === 'NURSE' && isStaffActive(s)).length;
+      const hospitalDoctorIds = hospitalStaff.filter((s) => (s.roleName || '').toUpperCase() === 'DOCTOR').map((d) => d._id);
       const hospitalStaffIds = hospitalStaff.map((u) => u._id);
+
+      const auditScopeOr = [
+        { hospital: hospitalId },
+        { 'details.hospitalId': hospitalId },
+        { 'details.hospitalId': String(hospitalId) },
+        { user: { $in: hospitalStaffIds } },
+      ];
+      if (hasValidRequesterId) {
+        auditScopeOr.push({ user: req.user._id });
+      }
+
+      const notificationScopeOr = [{ hospital: hospitalId }];
+      if (hasValidRequesterId) {
+        notificationScopeOr.push({ recipient: req.user._id });
+      }
 
       const [
         totalDepartments,
@@ -228,26 +250,18 @@ class HospitalAdminController {
           },
           { $group: { _id: null, total: { $sum: '$paidAmount' } } },
         ]),
-        AuditLog.find({
-          $or: [
-            { hospital: hospitalId },
-            { 'details.hospitalId': hospitalId },
-            { 'details.hospitalId': String(hospitalId) },
-            { user: { $in: hospitalStaffIds } },
-            { user: req.user._id },
-          ],
-        })
+        AuditLog.find({ $or: auditScopeOr })
           .sort({ createdAt: -1 })
           .limit(6)
           .select('-details.password'),
         Notification.countDocuments({
-          $or: [{ recipient: req.user._id }, { hospital: hospitalId }],
+          $or: notificationScopeOr,
           isRead: false,
         }),
       ]);
 
-      const branchesCount = settings?.branches?.length || 1;
-      const servicesCount = settings?.services?.length || 0;
+      const branchesCount = Array.isArray(settings?.branches) ? settings.branches.length : 0;
+      const servicesCount = Array.isArray(settings?.services) ? settings.services.length : 0;
       const totalRevenue = paidRevenueAgg[0]?.total || 0;
 
       return ApiResponse.success(res, 'Hospital admin dashboard metrics loaded successfully', {
@@ -1188,6 +1202,7 @@ class HospitalAdminController {
       return ApiResponse.success(res, 'Operating hours and holidays retrieved', {
         operatingHours: hours,
         holidays: sortedHolidays,
+        branches: settings.branches || [],
       });
     } catch (error) {
       next(error);
@@ -1255,20 +1270,51 @@ class HospitalAdminController {
 
   async saveHoliday(req, res, next) {
     try {
-      const { id, name, date, description } = req.body;
+      const { id, name, date, description, branchCode = 'ALL' } = req.body;
       if (!name || !date) {
         throw new ApiError(400, 'Holiday name and date are required.');
       }
       const trimmedName = String(name).trim();
       const trimmedDate = String(date).trim();
+      const normalizedBranch = String(branchCode || 'ALL').trim().toUpperCase() || 'ALL';
+
       if (!trimmedName) {
         throw new ApiError(400, 'Holiday name cannot be empty.');
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || isNaN(Date.parse(trimmedDate))) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
         throw new ApiError(400, 'Invalid holiday date. Must be in YYYY-MM-DD format.');
+      }
+      const [y, m, d] = trimmedDate.split('-').map(Number);
+      const parsedDate = new Date(Date.UTC(y, m - 1, d));
+      if (
+        isNaN(parsedDate.getTime()) ||
+        parsedDate.getUTCFullYear() !== y ||
+        parsedDate.getUTCMonth() !== m - 1 ||
+        parsedDate.getUTCDate() !== d
+      ) {
+        throw new ApiError(400, 'Invalid calendar date provided.');
       }
 
       const settings = await this._getOrCreateSettings(req);
+
+      if (normalizedBranch !== 'ALL') {
+        const branchExists = (settings.branches || []).some(
+          (b) => String(b.code || '').toUpperCase() === normalizedBranch
+        );
+        if (!branchExists) {
+          throw new ApiError(400, `Branch '${normalizedBranch}' does not belong to this hospital.`);
+        }
+      }
+
+      const isDuplicateSlot = (h) =>
+        h.date === trimmedDate &&
+        (String(h.branchCode || 'ALL').toUpperCase() === normalizedBranch) &&
+        (!id || String(h._id) !== String(id));
+
+      if (settings.holidays.some(isDuplicateSlot)) {
+        const scopeLabel = normalizedBranch === 'ALL' ? 'all branches' : `branch ${normalizedBranch}`;
+        throw new ApiError(400, `A holiday is already scheduled for ${trimmedDate} (${scopeLabel}).`);
+      }
 
       if (id) {
         const holidayIndex = settings.holidays.findIndex((h) => String(h._id) === String(id));
@@ -1277,21 +1323,16 @@ class HospitalAdminController {
         }
         settings.holidays[holidayIndex].name = trimmedName;
         settings.holidays[holidayIndex].date = trimmedDate;
-        settings.holidays[holidayIndex].description = description !== undefined ? String(description).trim() : settings.holidays[holidayIndex].description;
+        settings.holidays[holidayIndex].branchCode = normalizedBranch;
+        settings.holidays[holidayIndex].description =
+          description !== undefined ? String(description).trim() : settings.holidays[holidayIndex].description;
       } else {
-        const existingOnDateIndex = settings.holidays.findIndex((h) => h.date === trimmedDate);
-        if (existingOnDateIndex !== -1) {
-          settings.holidays[existingOnDateIndex].name = trimmedName;
-          if (description !== undefined) {
-            settings.holidays[existingOnDateIndex].description = String(description).trim();
-          }
-        } else {
-          settings.holidays.push({
-            name: trimmedName,
-            date: trimmedDate,
-            description: description ? String(description).trim() : '',
-          });
-        }
+        settings.holidays.push({
+          name: trimmedName,
+          date: trimmedDate,
+          description: description ? String(description).trim() : '',
+          branchCode: normalizedBranch,
+        });
       }
 
       await settings.save();
@@ -1304,7 +1345,7 @@ class HospitalAdminController {
         action: id ? 'UPDATE_HOLIDAY' : 'CREATE_HOLIDAY',
         module: 'admin',
         status: 'SUCCESS',
-        details: { hospitalId: settings._id, name: trimmedName, date: trimmedDate },
+        details: { hospitalId: settings._id, name: trimmedName, date: trimmedDate, branchCode: normalizedBranch },
       });
 
       const sortedHolidays = [...settings.holidays].sort((a, b) =>
@@ -1374,44 +1415,71 @@ class HospitalAdminController {
 
   async updateBranding(req, res, next) {
     try {
-      const { logoUrl, faviconUrl, primaryColor, accentColor, headerText, footerText } = req.body;
+      const { hospitalName, logoUrl, faviconUrl, primaryColor, accentColor, headerText, footerText } = req.body;
       const settings = await this._getOrCreateSettings(req);
 
-      // Validate hex colors if provided
-      const hexRegex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-      if (primaryColor) {
-        const cleanPrimary = String(primaryColor).trim();
-        if (!hexRegex.test(cleanPrimary)) {
-          throw new ApiError(400, 'Primary color must be a valid hex color code (e.g., #0891B2)');
-        }
-      }
-
-      if (accentColor) {
-        const cleanAccent = String(accentColor).trim();
-        if (!hexRegex.test(cleanAccent)) {
-          throw new ApiError(400, 'Accent color must be a valid hex color code (e.g., #0F172A)');
-        }
-      }
-
-      // Plain text check and HTML/script sanitization
       const stripHtml = (str) => String(str || '').replace(/<[^>]*>?/gm, '').trim();
+      const hexRegex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+      const isValidAssetUrl = (val) => {
+        if (!val) return true;
+        if (val.length > 500000) return false;
+        return (
+          val.startsWith('http://') ||
+          val.startsWith('https://') ||
+          val.startsWith('/') ||
+          /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[a-zA-Z0-9+/=]+$/i.test(val)
+        );
+      };
 
-      const sanitizedHeaderText = headerText !== undefined ? stripHtml(headerText) : (settings.branding?.headerText || '');
+      if (hospitalName !== undefined) {
+        const cleanHospitalName = stripHtml(hospitalName);
+        if (!cleanHospitalName) {
+          throw new ApiError(400, 'Hospital name cannot be empty');
+        }
+        if (cleanHospitalName.length > 150) {
+          throw new ApiError(400, 'Hospital name cannot exceed 150 characters');
+        }
+        settings.hospitalName = cleanHospitalName;
+      }
+
+      const nextPrimary = primaryColor !== undefined ? String(primaryColor).trim() : (settings.branding?.primaryColor || '#0891B2');
+      const nextAccent = accentColor !== undefined ? String(accentColor).trim() : (settings.branding?.accentColor || '#0F172A');
+
+      if (!nextPrimary || !hexRegex.test(nextPrimary)) {
+        throw new ApiError(400, 'Primary color must be a valid hex color code (e.g., #0891B2)');
+      }
+      if (!nextAccent || !hexRegex.test(nextAccent)) {
+        throw new ApiError(400, 'Accent color must be a valid hex color code (e.g., #0F172A)');
+      }
+
+      const nextLogoUrl = logoUrl !== undefined ? String(logoUrl).trim() : (settings.branding?.logoUrl || '');
+      const nextFaviconUrl = faviconUrl !== undefined ? String(faviconUrl).trim() : (settings.branding?.faviconUrl || '');
+
+      if (!isValidAssetUrl(nextLogoUrl)) {
+        throw new ApiError(400, 'Logo must be a valid http(s), relative /, or uploaded image URL');
+      }
+      if (!isValidAssetUrl(nextFaviconUrl)) {
+        throw new ApiError(400, 'Favicon must be a valid http(s), relative /, or uploaded image URL');
+      }
+
+      const sanitizedHeaderText = headerText !== undefined ? stripHtml(headerText) : (settings.branding?.headerText || settings.hospitalName || '');
       const sanitizedFooterText = footerText !== undefined ? stripHtml(footerText) : (settings.branding?.footerText || '');
 
+      if (!sanitizedHeaderText) {
+        throw new ApiError(400, 'Header text is required');
+      }
       if (sanitizedHeaderText.length > 150) {
         throw new ApiError(400, 'Header text cannot exceed 150 characters');
       }
-
       if (sanitizedFooterText.length > 250) {
         throw new ApiError(400, 'Footer text cannot exceed 250 characters');
       }
 
       settings.branding = {
-        logoUrl: logoUrl !== undefined ? String(logoUrl).trim() : (settings.branding?.logoUrl || ''),
-        faviconUrl: faviconUrl !== undefined ? String(faviconUrl).trim() : (settings.branding?.faviconUrl || ''),
-        primaryColor: primaryColor ? String(primaryColor).trim() : (settings.branding?.primaryColor || '#0891B2'),
-        accentColor: accentColor ? String(accentColor).trim() : (settings.branding?.accentColor || '#0F172A'),
+        logoUrl: nextLogoUrl,
+        faviconUrl: nextFaviconUrl,
+        primaryColor: nextPrimary,
+        accentColor: nextAccent,
         headerText: sanitizedHeaderText,
         footerText: sanitizedFooterText,
       };
@@ -1426,7 +1494,12 @@ class HospitalAdminController {
         action: 'UPDATE_BRANDING',
         module: 'admin',
         status: 'SUCCESS',
-        details: { hospitalId: settings._id, headerText: settings.branding.headerText, primaryColor: settings.branding.primaryColor },
+        details: {
+          hospitalId: settings._id,
+          hospitalName: settings.hospitalName,
+          headerText: settings.branding.headerText,
+          primaryColor: settings.branding.primaryColor,
+        },
       });
 
       const brandingObj = typeof settings.branding.toObject === 'function' ? settings.branding.toObject() : settings.branding;

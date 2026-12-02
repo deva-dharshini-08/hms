@@ -9,6 +9,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const laboratorySettingSchema = new mongoose.Schema(
   {
@@ -338,6 +339,8 @@ const laboratorySettingSchema = new mongoose.Schema(
 
 // Compound index to ensure uniqueness per hospital branch
 laboratorySettingSchema.index({ hospital: 1, branchCode: 1 }, { unique: true });
+
+laboratorySettingSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('LaboratorySetting', laboratorySettingSchema);
 

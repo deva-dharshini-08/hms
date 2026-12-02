@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const radiologyEquipmentSchema = new mongoose.Schema(
   {
@@ -76,5 +77,7 @@ const radiologyEquipmentSchema = new mongoose.Schema(
     toObject: { virtuals: true },
   }
 );
+
+radiologyEquipmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('RadiologyEquipment', radiologyEquipmentSchema);

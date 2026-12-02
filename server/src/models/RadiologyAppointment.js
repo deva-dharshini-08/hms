@@ -7,6 +7,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const radiologyAppointmentSchema = new mongoose.Schema(
   {
@@ -297,6 +298,8 @@ radiologyAppointmentSchema.index({ appointmentDate: 1, startTime: 1, assignedTec
 radiologyAppointmentSchema.index({ appointmentDate: 1, startTime: 1, assignedRadiologist: 1 });
 radiologyAppointmentSchema.index({ hospital: 1, hospitalBranch: 1, status: 1 });
 radiologyAppointmentSchema.index({ request: 1, status: 1 });
+
+radiologyAppointmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('RadiologyAppointment', radiologyAppointmentSchema);
 

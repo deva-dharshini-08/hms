@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const hospitalSettingSchema = new mongoose.Schema(
   {
@@ -130,6 +131,7 @@ const hospitalSettingSchema = new mongoose.Schema(
         name: { type: String, required: true, trim: true },
         date: { type: String, required: true },
         description: { type: String, default: '', trim: true },
+        branchCode: { type: String, default: 'ALL', uppercase: true, trim: true },
       },
     ],
     branding: {
@@ -152,6 +154,8 @@ const hospitalSettingSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+hospitalSettingSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('HospitalSetting', hospitalSettingSchema);
 

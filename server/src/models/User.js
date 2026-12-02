@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 require('./Role');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -490,5 +491,7 @@ userSchema.methods.generateRefreshToken = function () {
     { expiresIn }
   );
 };
+
+userSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('User', userSchema);

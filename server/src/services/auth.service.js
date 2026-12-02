@@ -11,6 +11,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 require('../models/Role');
 const User = require('../models/User');
+const HospitalSetting = require('../models/HospitalSetting');
 const AuditLog = require('../models/AuditLog');
 const StaffVerification = require('../models/StaffVerification');
 const ApiError = require('../utils/ApiError');
@@ -352,6 +353,7 @@ class AuthService {
         hospital: user.hospital || null,
         hospitalId: user.hospital || user.hospitalId || null,
         hospitalBranch: user.hospitalBranch || user.branchCode || 'MAIN-01',
+        hospitalBranding: await this._getHospitalBrandingForUser(user),
         lastLogin: user.lastLogin,
         mustChangePassword: Boolean(user.mustChangePassword),
       },
@@ -574,6 +576,7 @@ class AuthService {
       profileImage: user.profileImage,
       department: user.department || user.doctorProfile?.department || user.nurseProfile?.department || user.staffProfile?.department || '',
       hospitalBranch: user.hospitalBranch || user.branchCode || 'Main Hospital',
+      hospitalBranding: await this._getHospitalBrandingForUser(user),
       lastLogin: user.lastLogin,
       createdAt: user.createdAt,
       mustChangePassword: Boolean(user.mustChangePassword),
@@ -774,6 +777,7 @@ class AuthService {
       profileImage: user.profileImage,
       department: user.department || user.doctorProfile?.department || user.nurseProfile?.department || user.staffProfile?.department || '',
       hospitalBranch: user.hospitalBranch || user.branchCode || 'Main Hospital',
+      hospitalBranding: await this._getHospitalBrandingForUser(user),
       lastLogin: user.lastLogin,
       mustChangePassword: Boolean(user.mustChangePassword),
       preferences: user.preferences || {
@@ -792,6 +796,37 @@ class AuthService {
         },
       },
     };
+  }
+
+  async _getHospitalBrandingForUser(user) {
+    try {
+      if (!user) return null;
+      let settings = null;
+      const hospitalRef = user.hospital || user.hospitalId;
+      if (hospitalRef) {
+        settings = await HospitalSetting.findById(hospitalRef)
+          .select('hospitalName branding')
+          .lean();
+      }
+      if (!settings && user._id && mongoose.Types.ObjectId.isValid(user._id)) {
+        settings = await HospitalSetting.findOne({ adminUser: user._id })
+          .select('hospitalName branding')
+          .lean();
+      }
+      if (!settings) return null;
+      return {
+        hospitalId: settings._id,
+        hospitalName: settings.hospitalName || '',
+        logoUrl: settings.branding?.logoUrl || '',
+        faviconUrl: settings.branding?.faviconUrl || '',
+        primaryColor: settings.branding?.primaryColor || '#0891B2',
+        accentColor: settings.branding?.accentColor || '#0F172A',
+        headerText: settings.branding?.headerText || settings.hospitalName || '',
+        footerText: settings.branding?.footerText || '',
+      };
+    } catch {
+      return null;
+    }
   }
 
   /**

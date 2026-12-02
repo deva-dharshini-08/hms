@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const leaveCategorySchema = new mongoose.Schema(
   {
@@ -73,5 +74,7 @@ const leaveBalanceSchema = new mongoose.Schema(
 
 leaveBalanceSchema.index({ employee: 1, year: 1 }, { unique: true });
 leaveBalanceSchema.index({ hospital: 1, year: 1 });
+
+leaveBalanceSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('LeaveBalance', leaveBalanceSchema);

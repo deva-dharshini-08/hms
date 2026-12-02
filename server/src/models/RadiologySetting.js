@@ -17,6 +17,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const radiologySettingSchema = new mongoose.Schema(
   {
@@ -517,6 +518,8 @@ const radiologySettingSchema = new mongoose.Schema(
 
 // Compound index to guarantee uniqueness per hospital branch
 radiologySettingSchema.index({ hospital: 1, branchCode: 1 }, { unique: true });
+
+radiologySettingSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('RadiologySetting', radiologySettingSchema);
 

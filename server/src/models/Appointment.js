@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -302,5 +303,7 @@ appointmentSchema.index(
 appointmentSchema.index({ appointmentDate: 1, department: 1, doctor: 1, queueStatus: 1 });
 appointmentSchema.index({ opdToken: 1, appointmentDate: 1 });
 appointmentSchema.index({ registrationDate: -1, department: 1 });
+
+appointmentSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('Appointment', appointmentSchema);

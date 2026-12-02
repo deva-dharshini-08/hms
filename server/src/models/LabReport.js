@@ -6,6 +6,7 @@
  */
 
 const mongoose = require('mongoose');
+const demoMarkerPlugin = require('./plugins/demoMarker.plugin');
 
 const labResultParameterSchema = new mongoose.Schema(
   {
@@ -1312,6 +1313,8 @@ labReportSchema.pre('save', function () {
     this.reportNumber = `REP-${new Date().getFullYear()}-${randomHex}`;
   }
 });
+
+labReportSchema.plugin(demoMarkerPlugin);
 
 module.exports = mongoose.model('LabReport', labReportSchema);
 

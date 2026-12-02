@@ -66,4 +66,6 @@ const nurseNoteSchema = new mongoose.Schema(
   }
 );
 
+nurseNoteSchema.index({ patientId: 1, createdAt: -1 });
+
 module.exports = mongoose.model('NurseNote', nurseNoteSchema);

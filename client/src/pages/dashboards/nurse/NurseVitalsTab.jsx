@@ -883,22 +883,23 @@ export default function NurseVitalsTab() {
                 </thead>
                 <tbody>
                   {filteredPatients.map((p) => {
-                    const vitals = p.latestVitals || p.lastVitals || {};
+                    const vitals = p.latestVitals || p.lastVitals || null;
+                    const hasVitals = Boolean(vitals && (vitals.bp || vitals.hr || vitals.spo2 || vitals.temp));
                     const isDue = isObservationDue(p);
 
-                    // Hemodynamic checks
-                    const bpSys = parseInt(vitals.bp?.split('/')[0] || '120', 10);
-                    const bpDia = parseInt(vitals.bp?.split('/')[1] || '80', 10);
-                    const hr = Number(vitals.hr) || 72;
-                    const spo2 = Number(vitals.spo2) || 98;
-                    const temp = parseFloat(vitals.temp) || 98.6;
+                    // Hemodynamic checks (only when vitals exist)
+                    const bpSys = hasVitals && vitals.bp ? parseInt(vitals.bp.split('/')[0], 10) : null;
+                    const bpDia = hasVitals && vitals.bp ? parseInt(vitals.bp.split('/')[1], 10) : null;
+                    const hr = hasVitals && vitals.hr !== undefined && vitals.hr !== null ? Number(vitals.hr) : null;
+                    const spo2 = hasVitals && vitals.spo2 !== undefined && vitals.spo2 !== null ? Number(vitals.spo2) : null;
+                    const temp = hasVitals && vitals.temp ? parseFloat(vitals.temp) : null;
 
-                    const isBpAlert = bpSys >= THRESHOLDS.BP_SYS_HIGH || bpSys < THRESHOLDS.BP_SYS_LOW || bpDia >= THRESHOLDS.BP_DIA_HIGH || bpDia < THRESHOLDS.BP_DIA_LOW;
-                    const isHrAlert = hr >= THRESHOLDS.HR_HIGH || hr <= THRESHOLDS.HR_LOW;
-                    const isSpo2Alert = spo2 < THRESHOLDS.SPO2_LOW;
-                    const isTempAlert = temp >= THRESHOLDS.TEMP_HIGH || temp <= THRESHOLDS.TEMP_LOW;
+                    const isBpAlert = bpSys !== null && bpDia !== null && (bpSys >= THRESHOLDS.BP_SYS_HIGH || bpSys < THRESHOLDS.BP_SYS_LOW || bpDia >= THRESHOLDS.BP_DIA_HIGH || bpDia < THRESHOLDS.BP_DIA_LOW);
+                    const isHrAlert = hr !== null && (hr >= THRESHOLDS.HR_HIGH || hr <= THRESHOLDS.HR_LOW);
+                    const isSpo2Alert = spo2 !== null && spo2 < THRESHOLDS.SPO2_LOW;
+                    const isTempAlert = temp !== null && (temp >= THRESHOLDS.TEMP_HIGH || temp <= THRESHOLDS.TEMP_LOW);
 
-                    const hasAlert = isBpAlert || isHrAlert || isSpo2Alert || isTempAlert || vitals.status === 'warning' || vitals.status === 'critical' || vitals.alertType;
+                    const hasAlert = isBpAlert || isHrAlert || isSpo2Alert || isTempAlert || vitals?.status === 'warning' || vitals?.status === 'critical' || vitals?.alertType;
 
                     return (
                       <tr key={p.id || p.patientId} style={{ background: hasAlert ? '#fffbfa' : undefined }}>
@@ -982,26 +983,35 @@ export default function NurseVitalsTab() {
 
                         {/* Observation Time */}
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <Clock size={13} style={{ color: isDue ? '#d97706' : '#64748b' }} />
-                            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: isDue ? '#d97706' : 'var(--text-primary)' }}>
-                              {vitals.time || formatTimeAgo(vitals.recordedAt)}
+                          {hasVitals ? (
+                            <>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <Clock size={13} style={{ color: isDue ? '#d97706' : '#64748b' }} />
+                                <span style={{ fontWeight: 700, fontSize: '0.82rem', color: isDue ? '#d97706' : 'var(--text-primary)' }}>
+                                  {vitals.time || formatTimeAgo(vitals.recordedAt)}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.15rem' }}>
+                                {isDue ? (
+                                  <span style={{ color: '#d97706', fontWeight: 600 }}>Rounds due (&gt;4h)</span>
+                                ) : (
+                                  <span>Recorded {formatTimeAgo(vitals.recordedAt)}</span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.1rem' }}>
+                                By: {vitals.nurseName || 'Staff Nurse, RN'}
+                              </div>
+                            </>
+                          ) : (
+                            <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                              No vitals recorded
                             </span>
-                          </div>
-                          <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.15rem' }}>
-                            {isDue ? (
-                              <span style={{ color: '#d97706', fontWeight: 600 }}>Rounds due (&gt;4h)</span>
-                            ) : (
-                              <span>Recorded {formatTimeAgo(vitals.recordedAt)}</span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.1rem' }}>
-                            By: {vitals.nurseName || 'Deva Chitturi, RN'}
-                          </div>
+                          )}
                         </td>
 
                         {/* Latest Vital Signs Readings Strip */}
                         <td>
+                          {hasVitals ? (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
                             {/* BP */}
                             <span
@@ -1017,10 +1027,10 @@ export default function NurseVitalsTab() {
                                 color: isBpAlert ? '#dc2626' : '#1e293b',
                                 border: isBpAlert ? '1px solid #fca5a5' : '1px solid #e2e8f0',
                               }}
-                              title={`Blood Pressure: ${vitals.bp || '120/80'} mmHg`}
+                              title={`Blood Pressure: ${vitals.bp || '—'} mmHg`}
                             >
                               <Activity size={12} />
-                              <span>{vitals.bp || '120/80'}</span>
+                              <span>{vitals.bp || '—'}</span>
                             </span>
 
                             {/* HR */}
@@ -1037,10 +1047,10 @@ export default function NurseVitalsTab() {
                                 color: isHrAlert ? '#dc2626' : '#1e293b',
                                 border: isHrAlert ? '1px solid #fca5a5' : '1px solid #e2e8f0',
                               }}
-                              title={`Heart Rate: ${vitals.hr || 72} bpm`}
+                              title={`Heart Rate: ${vitals.hr ?? '—'} bpm`}
                             >
                               <Heart size={12} style={{ color: '#e11d48' }} />
-                              <span>{vitals.hr || 72} bpm</span>
+                              <span>{vitals.hr ?? '—'} bpm</span>
                             </span>
 
                             {/* SpO2 */}
@@ -1057,9 +1067,9 @@ export default function NurseVitalsTab() {
                                 color: isSpo2Alert ? '#d97706' : '#0d9488',
                                 border: isSpo2Alert ? '1px solid #fcd34d' : '1px solid #ccfbf1',
                               }}
-                              title={`Oxygen Saturation: ${vitals.spo2 || 98}%`}
+                              title={`Oxygen Saturation: ${vitals.spo2 ?? '—'}%`}
                             >
-                              <span>{vitals.spo2 || 98}% O2</span>
+                              <span>{vitals.spo2 ?? '—'}% O2</span>
                             </span>
 
                             {/* Temp */}
@@ -1076,10 +1086,10 @@ export default function NurseVitalsTab() {
                                 color: isTempAlert ? '#dc2626' : '#1e293b',
                                 border: isTempAlert ? '1px solid #fca5a5' : '1px solid #e2e8f0',
                               }}
-                              title={`Temperature: ${vitals.temp || '98.6°F'}`}
+                              title={`Temperature: ${vitals.temp || '—'}`}
                             >
                               <Thermometer size={12} style={{ color: isTempAlert ? '#dc2626' : '#0284c7' }} />
-                              <span>{vitals.temp ? `${vitals.temp}` : '98.6°F'}</span>
+                              <span>{vitals.temp || '—'}</span>
                             </span>
 
                             {/* RR */}
@@ -1093,11 +1103,16 @@ export default function NurseVitalsTab() {
                                 color: '#475569',
                                 border: '1px solid #e2e8f0',
                               }}
-                              title={`Respiratory Rate: ${vitals.rr || 16} /min`}
+                              title={`Respiratory Rate: ${vitals.rr ?? '—'} /min`}
                             >
-                              RR: {vitals.rr || 16}/m
+                              RR: {vitals.rr ?? '—'}/m
                             </span>
                           </div>
+                          ) : (
+                            <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                              No vital signs recorded
+                            </span>
+                          )}
 
                           {/* Extra readings strip (Glucose & Pain) */}
                           <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', color: '#64748b', marginTop: '0.3rem' }}>
@@ -1383,7 +1398,7 @@ export default function NurseVitalsTab() {
                             {v.notes || 'Routine vitals recorded.'}
                           </div>
                           <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                            By: {v.recordedBy || v.nurseName || 'Deva Chitturi, RN'}
+                            By: {v.recordedBy || v.nurseName || 'Staff Nurse, RN'}
                           </div>
                         </td>
                       </tr>
@@ -1580,7 +1595,7 @@ export default function NurseVitalsTab() {
                               {v.notes || 'Routine vitals recorded.'}
                             </div>
                             <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.15rem' }}>
-                              By: {v.recordedBy || v.nurseName || 'Deva Chitturi, RN'}
+                              By: {v.recordedBy || v.nurseName || 'Staff Nurse, RN'}
                             </div>
                           </td>
                         </tr>

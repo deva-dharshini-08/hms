@@ -137,4 +137,7 @@ const nurseMedicationSchema = new mongoose.Schema(
   }
 );
 
+nurseMedicationSchema.index({ patientId: 1, status: 1, dueTime: 1 });
+nurseMedicationSchema.index({ status: 1, dueTime: 1 });
+
 module.exports = mongoose.model('NurseMedication', nurseMedicationSchema);

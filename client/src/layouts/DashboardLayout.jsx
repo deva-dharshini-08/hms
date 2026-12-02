@@ -438,7 +438,7 @@ export default function DashboardLayout() {
         .catch(() => {});
     }
     return () => { isMounted = false; };
-  }, [roleKey, currentTab]);
+  }, [roleKey]);
 
   // Real-time synchronization listener for notifications
   useEffect(() => {

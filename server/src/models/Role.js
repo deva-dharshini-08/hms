@@ -240,11 +240,17 @@ roleSchema.statics.CANONICAL_ROLES = CANONICAL_ROLES;
  * Auto-creates any missing role definitions idempotently.
  */
 roleSchema.statics.ensureCanonicalRoles = async function () {
-  const results = [];
+  const names = CANONICAL_ROLES.map((r) => r.name);
+  const existingRoles = await this.find({ name: { $in: names } });
+  const existingMap = new Map(existingRoles.map((doc) => [doc.name, doc]));
+
+  const toCreate = [];
+  const updatePromises = [];
+
   for (const r of CANONICAL_ROLES) {
-    let existing = await this.findOne({ name: r.name });
+    const existing = existingMap.get(r.name);
     if (!existing) {
-      existing = await this.create({
+      toCreate.push({
         name: r.name,
         displayName: r.displayName,
         description: r.description,
@@ -256,12 +262,17 @@ roleSchema.statics.ensureCanonicalRoles = async function () {
       const missingPerms = r.permissions.filter((p) => !existing.permissions.includes(p));
       if (missingPerms.length > 0) {
         existing.permissions = Array.from(new Set([...existing.permissions, ...r.permissions]));
-        await existing.save();
+        updatePromises.push(existing.save());
       }
     }
-    results.push(existing);
   }
-  return results;
+
+  const created = toCreate.length > 0 ? await this.insertMany(toCreate) : [];
+  if (updatePromises.length > 0) {
+    await Promise.all(updatePromises);
+  }
+
+  return [...existingRoles, ...created];
 };
 
 module.exports = mongoose.model('Role', roleSchema);

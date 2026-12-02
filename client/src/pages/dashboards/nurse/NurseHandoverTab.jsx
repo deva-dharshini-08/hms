@@ -82,13 +82,13 @@ export default function NurseHandoverTab({ user, onNavigateTab }) {
     shiftTimeRange: '07:00 AM - 03:00 PM',
     ward: 'Ward 3A - Medical',
     date: new Date().toISOString().split('T')[0],
-    incomingNurseName: 'Nurse Sarah Connor, RN',
-    summary: 'Bedside shift transition report completed for all inpatients.',
+    incomingNurseName: '',
+    summary: '',
     sbar: {
-      situation: 'All inpatients stable under continuous floor monitoring in Ward 3A.',
-      background: 'Scheduled routine care and morning medication rounds executed.',
-      assessment: 'One patient with transient elevated blood pressure under active observation.',
-      recommendation: 'Continue strict telemetry rhythm checks and follow up on pending physician directives.',
+      situation: '',
+      background: '',
+      assessment: '',
+      recommendation: '',
     },
     selectedPatientIds: [],
     customPatientNotes: {},
@@ -173,7 +173,7 @@ export default function NurseHandoverTab({ user, onNavigateTab }) {
         shiftTimeRange: handover.shiftTimeRange || '07:00 AM - 03:00 PM',
         ward: handover.ward || 'Ward 3A - Medical',
         date: handover.date || new Date().toISOString().split('T')[0],
-        incomingNurseName: handover.incomingNurseName || 'Nurse Sarah Connor, RN',
+        incomingNurseName: handover.incomingNurseName || '',
         summary: handover.summary || '',
         sbar: handover.sbar || {
           situation: '',
@@ -192,13 +192,13 @@ export default function NurseHandoverTab({ user, onNavigateTab }) {
         shiftTimeRange: '07:00 AM - 03:00 PM',
         ward: 'Ward 3A - Medical',
         date: new Date().toISOString().split('T')[0],
-        incomingNurseName: 'Nurse Sarah Connor, RN',
-        summary: 'Bedside shift transition report completed for all inpatients.',
+        incomingNurseName: '',
+        summary: '',
         sbar: {
-          situation: 'All inpatients stable under continuous floor monitoring in Ward 3A.',
-          background: 'Scheduled routine care and morning medication rounds executed.',
-          assessment: 'One patient with transient elevated blood pressure under active observation.',
-          recommendation: 'Continue strict telemetry rhythm checks and follow up on pending physician directives.',
+          situation: '',
+          background: '',
+          assessment: '',
+          recommendation: '',
         },
         selectedPatientIds: allIds,
         customPatientNotes: {},
@@ -727,7 +727,7 @@ export default function NurseHandoverTab({ user, onNavigateTab }) {
                 Outgoing Nurse (Reporting)
               </span>
               <div style={{ fontWeight: 700, color: '#0284c7', marginTop: '0.2rem' }}>
-                {handover.nurseName || 'Deva Chitturi, RN'}
+                {handover.nurseName || 'Staff Nurse, RN'}
               </div>
             </div>
 
@@ -736,7 +736,7 @@ export default function NurseHandoverTab({ user, onNavigateTab }) {
                 Incoming Nurse (Receiving)
               </span>
               <div style={{ fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>
-                {handover.incomingNurseName || 'Nurse Sarah Connor, RN'}
+                {handover.incomingNurseName || 'Not assigned'}
               </div>
             </div>
 

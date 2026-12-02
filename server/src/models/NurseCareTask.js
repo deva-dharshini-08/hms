@@ -80,4 +80,6 @@ const nurseCareTaskSchema = new mongoose.Schema(
   }
 );
 
+nurseCareTaskSchema.index({ patientId: 1, completed: 1, dueTime: 1 });
+
 module.exports = mongoose.model('NurseCareTask', nurseCareTaskSchema);

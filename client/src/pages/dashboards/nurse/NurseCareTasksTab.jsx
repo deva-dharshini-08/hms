@@ -636,7 +636,7 @@ export default function NurseCareTasksTab({
                     {isCompleted && (
                       <div style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600, marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <Check size={12} />
-                        <span>Completed by {t.completedByName || 'Deva Chitturi, RN'}</span>
+                        <span>Completed by {t.completedByName || 'Staff Nurse, RN'}</span>
                       </div>
                     )}
                   </div>

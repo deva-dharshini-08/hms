@@ -192,8 +192,8 @@ async function runTests() {
     }
     console.log('✅ Security & RBAC passed.\n');
 
-    // ─── TEST 2: Dashboard Metrics & Auto-Seeding ───
-    console.log('--- TEST 2: Dashboard Metrics & Auto-Seeding ---');
+    // ─── TEST 2: Dashboard Metrics (No Auto-Seeding) ───
+    console.log('--- TEST 2: Dashboard Metrics (No Auto-Seeding) ---');
     const dashboardRes = await makeRequest('GET', '/api/v1/nurse/dashboard', null, {
       Authorization: `Bearer ${nurseToken}`,
     });
@@ -208,8 +208,8 @@ async function runTests() {
     }
 
     console.log('Dashboard KPIs:', dData.kpi);
-    if (typeof dData.kpi.wardInpatients !== 'number' || dData.kpi.wardInpatients < 1) {
-      throw new Error('Expected positive wardInpatients count.');
+    if (typeof dData.kpi.wardInpatients !== 'number' || dData.kpi.wardInpatients < 0) {
+      throw new Error('Expected non-negative wardInpatients count.');
     }
     if (typeof dData.kpi.dueMedications !== 'number') {
       throw new Error('Expected numeric dueMedications count.');
@@ -217,7 +217,23 @@ async function runTests() {
     if (typeof dData.kpi.activeAlerts !== 'number') {
       throw new Error('Expected numeric activeAlerts count.');
     }
-    console.log('✅ Dashboard Metrics & Auto-Seeding verified.\n');
+    console.log('✅ Dashboard Metrics verified (no auto-seeding).\n');
+
+    // Create isolated test inpatient fixture assigned to test nurse
+    const testPatientId = `HMS-P-E2E-${timestamp.toString().slice(-4)}`;
+    await InpatientAdmission.create({
+      patient: patientUser._id,
+      patientId: testPatientId,
+      patientName: 'Arthur Dent',
+      ward: 'Ward 3A - Medical',
+      room: '301',
+      bed: '301-A',
+      status: 'Admitted',
+      acuity: 'Stable',
+      assignedNurse: nurseUser._id,
+      nurseName: 'Deva Chitturi, RN',
+      diagnosis: 'E2E Test Observation',
+    });
 
     // ─── TEST 3: Inpatient Directory & Search ───
     console.log('--- TEST 3: Inpatient Directory & Search ---');
@@ -235,11 +251,11 @@ async function runTests() {
     console.log(`Found ${patients.length} admitted inpatients.`);
 
     // Search query test
-    const searchRes = await makeRequest('GET', '/api/v1/nurse/patients?search=Thomas', null, {
+    const searchRes = await makeRequest('GET', '/api/v1/nurse/patients?search=Arthur', null, {
       Authorization: `Bearer ${nurseToken}`,
     });
     const searchResults = searchRes.data?.data || [];
-    if (searchResults.length === 0 || !searchResults[0].patientName.includes('Thomas')) {
+    if (searchResults.length === 0 || !searchResults[0].patientName.includes('Arthur')) {
       throw new Error('Patient search filter failed.');
     }
     console.log('✅ Inpatient Directory & Search verified.\n');
@@ -531,6 +547,7 @@ async function runTests() {
 
     // Cleanup created test records
     await User.deleteMany({ email: { $in: [nurseEmail, patientEmail] } });
+    await InpatientAdmission.deleteMany({ patientId: testPatientId });
     await NurseVital.deleteMany({ patientId: 'HMS-P-1002', notes: /Elevated BP/ });
     await ShiftHandover.deleteMany({ summary: /E2E test handover/ });
     await NurseNote.deleteMany({ s: /resting comfortably/ });

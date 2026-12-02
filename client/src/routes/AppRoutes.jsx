@@ -4,40 +4,48 @@
  * Central routing definitions with authentication and role-based guards.
  */
 
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
 
-// Layouts
+// Layouts & lightweight redirector
 import DashboardLayout from '../layouts/DashboardLayout';
-
-// Public Pages
-import LandingPage from '../pages/Landing/LandingPage';
-import LoginPage from '../pages/auth/LoginPage';
-import ForceChangePasswordPage from '../pages/auth/ForceChangePasswordPage';
-import NotFoundPage from '../pages/NotFoundPage';
-import UnauthorizedPage from '../pages/UnauthorizedPage';
-
-// Dashboards
 import DashboardRedirect from '../pages/dashboards/DashboardRedirect';
-import PatientDashboard from '../pages/dashboards/PatientDashboard';
-import DoctorDashboard from '../pages/dashboards/DoctorDashboard';
-import NurseDashboard from '../pages/dashboards/NurseDashboard';
-import ReceptionistDashboard from '../pages/dashboards/ReceptionistDashboard';
-import HospitalAdminDashboard from '../pages/dashboards/HospitalAdminDashboard';
-import SuperAdminDashboard from '../pages/dashboards/SuperAdminDashboard';
-import StaffDashboard from '../pages/dashboards/StaffDashboard';
-import PharmacyDashboard from '../pages/dashboards/PharmacyDashboard';
-import LabTechnicianDashboard from '../pages/dashboards/LabTechnicianDashboard';
-import RadiologyDashboard from '../pages/dashboards/RadiologyDashboard';
-import BillingDashboard from '../pages/dashboards/BillingDashboard';
-import HRDashboard from '../pages/dashboards/HRDashboard';
-import OperationTheatreDashboard from '../pages/dashboards/OperationTheatreDashboard';
-import SettingsPage from '../pages/settings/SettingsPage';
 
+// Public Pages (lazy-loaded)
+const LandingPage = lazy(() => import('../pages/Landing/LandingPage'));
+const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const ForceChangePasswordPage = lazy(() => import('../pages/auth/ForceChangePasswordPage'));
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
+const UnauthorizedPage = lazy(() => import('../pages/UnauthorizedPage'));
+
+// Role Dashboards (lazy-loaded per portal so each role downloads only its own code)
+const PatientDashboard = lazy(() => import('../pages/dashboards/PatientDashboard'));
+const DoctorDashboard = lazy(() => import('../pages/dashboards/DoctorDashboard'));
+const NurseDashboard = lazy(() => import('../pages/dashboards/NurseDashboard'));
+const ReceptionistDashboard = lazy(() => import('../pages/dashboards/ReceptionistDashboard'));
+const HospitalAdminDashboard = lazy(() => import('../pages/dashboards/HospitalAdminDashboard'));
+const SuperAdminDashboard = lazy(() => import('../pages/dashboards/SuperAdminDashboard'));
+const StaffDashboard = lazy(() => import('../pages/dashboards/StaffDashboard'));
+const PharmacyDashboard = lazy(() => import('../pages/dashboards/PharmacyDashboard'));
+const LabTechnicianDashboard = lazy(() => import('../pages/dashboards/LabTechnicianDashboard'));
+const RadiologyDashboard = lazy(() => import('../pages/dashboards/RadiologyDashboard'));
+const BillingDashboard = lazy(() => import('../pages/dashboards/BillingDashboard'));
+const HRDashboard = lazy(() => import('../pages/dashboards/HRDashboard'));
+const OperationTheatreDashboard = lazy(() => import('../pages/dashboards/OperationTheatreDashboard'));
+const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
+
+const RouteFallback = (
+  <div className="route-loading">
+    <div className="spinner" />
+    <p>Loading portal...</p>
+  </div>
+);
 
 export default function AppRoutes() {
   return (
+    <Suspense fallback={RouteFallback}>
     <Routes>
       {/* ─── Public Landing Page ────────────────────────────── */}
       <Route path="/" element={<LandingPage />} />
@@ -264,5 +272,6 @@ export default function AppRoutes() {
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   );
 }

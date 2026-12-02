@@ -244,4 +244,7 @@ const labTestSchema = new mongoose.Schema(
   }
 );
 
+labTestSchema.index({ patient: 1, status: 1, createdAt: -1 });
+labTestSchema.index({ status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('LabTest', labTestSchema);

@@ -564,4 +564,7 @@ billSchema.virtual('billNumber').get(function () {
   return this.invoiceNumber;
 });
 
+billSchema.index({ patient: 1, createdAt: -1 });
+billSchema.index({ status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Bill', billSchema);

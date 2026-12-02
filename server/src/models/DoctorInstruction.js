@@ -153,4 +153,6 @@ const doctorInstructionSchema = new mongoose.Schema(
   }
 );
 
+doctorInstructionSchema.index({ patientId: 1, status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('DoctorInstruction', doctorInstructionSchema);

@@ -26,6 +26,8 @@ router.get('/patients/:id', (req, res, next) => nurseController.getPatientDetail
 // 3. Vitals & Monitoring
 router.get('/vitals', (req, res, next) => nurseController.getVitals(req, res, next));
 router.post('/vitals', (req, res, next) => nurseController.recordVitals(req, res, next));
+router.get('/monitoring/io', (req, res, next) => nurseController.getFluidLogs(req, res, next));
+router.post('/monitoring/io', (req, res, next) => nurseController.logFluidEntry(req, res, next));
 
 // 4. eMAR Medication Administration
 router.get('/medications', (req, res, next) => nurseController.getMedications(req, res, next));

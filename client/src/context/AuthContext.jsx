@@ -5,7 +5,7 @@
  * Stores user data, tokens, and login/logout functions.
  */
 
-import { createContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { authService } from '../services/auth.service';
 import { normalizeRoleKey } from '../pages/dashboards/roleNavigation';
 
@@ -46,7 +46,15 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const [loading, setLoading] = useState(true);
+  // Do not block initial render when a cached user+token already exists in localStorage;
+  // verifySession() still validates the session with /auth/me in the background.
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !(localStorage.getItem('hms_user') && localStorage.getItem('hms_access_token'));
+    } catch {
+      return true;
+    }
+  });
 
   // Validate session on application startup
   useEffect(() => {
@@ -122,14 +130,14 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     user,
     loading,
     isAuthenticated: !!user,
     login,
     logout,
     updateUser,
-  };
+  }), [user, loading, login, logout, updateUser]);
 
   return (
     <AuthContext.Provider value={value}>

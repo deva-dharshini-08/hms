@@ -328,4 +328,7 @@ shiftHandoverSchema.pre('save', function () {
   }
 });
 
+shiftHandoverSchema.index({ nurse: 1, createdAt: -1 });
+shiftHandoverSchema.index({ status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('ShiftHandover', shiftHandoverSchema);

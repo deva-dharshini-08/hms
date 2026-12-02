@@ -108,4 +108,7 @@ const nurseVitalSchema = new mongoose.Schema(
   }
 );
 
+nurseVitalSchema.index({ patientId: 1, recordedAt: -1 });
+nurseVitalSchema.index({ isAlert: 1, recordedAt: -1 });
+
 module.exports = mongoose.model('NurseVital', nurseVitalSchema);

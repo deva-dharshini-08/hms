@@ -343,5 +343,6 @@ inpatientAdmissionSchema.virtual('lastVitals').get(function () {
 
 inpatientAdmissionSchema.index({ admissionDate: -1, status: 1 });
 inpatientAdmissionSchema.index({ hospitalBranch: 1, ward: 1, status: 1 });
+inpatientAdmissionSchema.index({ status: 1, hospitalBranch: 1, assignedNurse: 1 });
 
 module.exports = mongoose.model('InpatientAdmission', inpatientAdmissionSchema);

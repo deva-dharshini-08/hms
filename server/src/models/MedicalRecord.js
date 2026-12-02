@@ -67,4 +67,6 @@ const medicalRecordSchema = new mongoose.Schema(
   }
 );
 
+medicalRecordSchema.index({ patient: 1, createdAt: -1 });
+
 module.exports = mongoose.model('MedicalRecord', medicalRecordSchema);

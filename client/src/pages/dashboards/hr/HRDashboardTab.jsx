@@ -138,7 +138,7 @@ export default function HRDashboardTab({ user, onNavigateTab }) {
         branch: branchFilter,
         department: deptFilter,
       });
-      const rep = res?.data?.data || {};
+      const rep = res?.data?.data || res?.data || {};
       const rows = rep.records || [];
       if (rows.length === 0) {
         alert('No employee records available for the selected filters.');

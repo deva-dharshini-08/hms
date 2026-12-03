@@ -19,21 +19,15 @@ import {
   PlusCircle,
   RefreshCw,
   Users,
-  CheckCircle2,
   AlertCircle,
   Layers,
   Edit2,
   UserPlus,
   ArrowRightLeft,
-  Download,
-  Filter,
   Search,
   ChevronLeft,
   ChevronRight,
   Trash2,
-  Eye,
-  Check,
-  X,
   ShieldAlert,
   Sun,
   Sunset,
@@ -42,6 +36,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { unwrapData, triggerBlobDownload } from '../../../utils/apiResponse';
 import ShiftConfigModal from './components/ShiftConfigModal';
 import RosterCreateModal from './components/RosterCreateModal';
 import ShiftAssignmentModal from './components/ShiftAssignmentModal';
@@ -81,16 +76,16 @@ export default function HRShiftRostersTab({ user }) {
 
   // Filter state
   const [department, setDepartment] = useState('all');
-  const [branch, setBranch] = useState('all');
+  const [branch, _setBranch] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, _setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Data state
   const [summary, setSummary] = useState(null);
   const [shifts, setShifts] = useState([]);
   const [assignments, setAssignments] = useState([]);
-  const [rosters, setRosters] = useState([]);
+  const [_rosters, setRosters] = useState([]);
   const [activeRoster, setActiveRoster] = useState(null);
   const [coverageData, setCoverageData] = useState([]);
   const [swapRequests, setSwapRequests] = useState([]);
@@ -121,7 +116,7 @@ export default function HRShiftRostersTab({ user }) {
         department,
         branch,
       });
-      setSummary(res?.data?.data || null);
+      setSummary(unwrapData(res, null));
     } catch (err) {
       console.error('Failed to load roster summary:', err);
     }
@@ -131,7 +126,8 @@ export default function HRShiftRostersTab({ user }) {
   const fetchShifts = useCallback(async () => {
     try {
       const res = await hrService.getShifts({ department, branch });
-      setShifts(res?.data?.data || []);
+      const sData = unwrapData(res, []);
+      setShifts(Array.isArray(sData) ? sData : (sData?.shifts || []));
     } catch (err) {
       console.error('Failed to load shifts:', err);
     }
@@ -141,7 +137,8 @@ export default function HRShiftRostersTab({ user }) {
   const fetchRosters = useCallback(async () => {
     try {
       const res = await hrService.getRosters({ department, branch });
-      const rList = res?.data?.data?.rosters || [];
+      const rData = unwrapData(res, {});
+      const rList = Array.isArray(rData) ? rData : (rData?.rosters || []);
       setRosters(rList);
       // Pick first matching or published roster as active
       if (rList.length > 0 && !activeRoster) {
@@ -175,7 +172,8 @@ export default function HRShiftRostersTab({ user }) {
       }
 
       const res = await hrService.getShiftAssignments(params);
-      setAssignments(res?.data?.data || []);
+      const aData = unwrapData(res, []);
+      setAssignments(Array.isArray(aData) ? aData : (aData?.assignments || []));
     } catch (err) {
       console.error('Failed to load shift assignments:', err);
     }
@@ -190,7 +188,8 @@ export default function HRShiftRostersTab({ user }) {
         department,
         branch,
       });
-      setCoverageData(res?.data?.data?.coverage || []);
+      const cData = unwrapData(res, {});
+      setCoverageData(Array.isArray(cData) ? cData : (cData?.coverage || []));
     } catch (err) {
       console.error('Failed to load department coverage:', err);
     }
@@ -200,7 +199,8 @@ export default function HRShiftRostersTab({ user }) {
   const fetchSwapRequests = useCallback(async () => {
     try {
       const res = await hrService.getShiftSwapRequests({});
-      setSwapRequests(res?.data?.data || []);
+      const swData = unwrapData(res, []);
+      setSwapRequests(Array.isArray(swData) ? swData : (swData?.requests || []));
     } catch (err) {
       console.error('Failed to load swap requests:', err);
     }
@@ -210,7 +210,8 @@ export default function HRShiftRostersTab({ user }) {
   const fetchEmployees = useCallback(async () => {
     try {
       const res = await hrService.getEmployees({ limit: 100, status: 'active' });
-      setEmployees(res?.data?.data?.employees || []);
+      const eData = unwrapData(res, {});
+      setEmployees(Array.isArray(eData) ? eData : (eData?.employees || []));
     } catch (err) {
       console.error('Failed to load employees:', err);
     }
@@ -304,7 +305,7 @@ export default function HRShiftRostersTab({ user }) {
   };
 
   // Export CSV
-  const handleExportCSV = async () => {
+  const _handleExportCSV = async () => {
     try {
       const res = await hrService.exportRoster({
         startDateStr: dateRange.startDateStr,
@@ -312,15 +313,12 @@ export default function HRShiftRostersTab({ user }) {
         department,
         branch,
       });
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `shift_roster_${dateRange.startDateStr}_to_${dateRange.endDateStr}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (err) {
+      triggerBlobDownload(
+        res,
+        `shift_roster_${dateRange.startDateStr}_to_${dateRange.endDateStr}.csv`,
+        'text/csv;charset=utf-8;'
+      );
+    } catch {
       alert('Failed to export shift roster.');
     }
   };

@@ -54,7 +54,8 @@ export default function LeaveBalanceAdjustModal({
       setLoadingBalance(true);
       try {
         const res = await hrService.getEmployeeLeaveBalance(selectedEmployeeId);
-        setBalance(res?.data?.data?.balances || null);
+        const payload = res?.data?.data || res?.data || {};
+        setBalance(payload?.balances || null);
       } catch (err) {
         console.warn('Failed to load employee balance:', err);
         setBalance(null);

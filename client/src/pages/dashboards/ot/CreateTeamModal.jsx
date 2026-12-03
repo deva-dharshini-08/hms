@@ -98,8 +98,9 @@ export default function CreateTeamModal({ isOpen, onClose, onCreated, teamToEdit
     setLoadingStaff(true);
     try {
       const res = await otService.getSurgicalStaffDirectory({ limit: 100 });
-      if (res?.data?.success) {
-        setAvailableStaff(res.data.data || []);
+      const staffData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && staffData) {
+        setAvailableStaff(Array.isArray(staffData) ? staffData : (staffData?.staff || []));
       }
     } catch (err) {
       console.error('Failed to load staff for team modal:', err);
@@ -177,11 +178,11 @@ export default function CreateTeamModal({ isOpen, onClose, onCreated, teamToEdit
         res = await otService.createSurgicalTeam(payload);
       }
 
-      if (res?.data?.success) {
-        if (onCreated) onCreated(res.data.data);
+      if (res?.success || res?.data?.success) {
+        if (onCreated) onCreated(res?.data?.data || res?.data);
         onClose();
       } else {
-        setError(res?.data?.message || 'Failed to save surgical team');
+        setError(res?.message || res?.data?.message || 'Failed to save surgical team');
       }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Failed to save team');

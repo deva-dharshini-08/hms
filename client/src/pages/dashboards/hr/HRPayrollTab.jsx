@@ -13,7 +13,6 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   CreditCard,
   DollarSign,
-  PlusCircle,
   RefreshCw,
   Search,
   CheckCircle2,
@@ -21,27 +20,16 @@ import {
   Eye,
   ShieldAlert,
   FileText,
-  Calendar,
-  Layers,
   ChevronRight,
   TrendingUp,
-  Download,
   Plus,
-  Filter,
-  Lock,
-  Unlock,
   Users,
-  Building,
   Receipt,
-  Sliders,
   History,
-  Send,
-  Check,
-  X,
-  AlertTriangle,
   Edit3,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { unwrapData, triggerBlobDownload } from '../../../utils/apiResponse';
 import SalaryStructureModal from './components/SalaryStructureModal';
 import PayrollProcessModal from './components/PayrollProcessModal';
 import SalaryPaymentModal from './components/SalaryPaymentModal';
@@ -95,21 +83,24 @@ export default function HRPayrollTab({ user }) {
           hrService.getPayrollSummary(),
           hrService.getPayrollRuns({ limit: 5 }),
         ]);
-        setSummary(sumRes?.data?.data || null);
-        setPayrollRuns(runsRes?.data?.data || []);
+        setSummary(unwrapData(sumRes, null));
+        const runs = unwrapData(runsRes, []);
+        setPayrollRuns(Array.isArray(runs) ? runs : (runs?.payrolls || runs?.runs || []));
       } else if (subtab === 'structures') {
         const params = { limit: 100 };
         if (deptFilter !== 'All') params.department = deptFilter;
         if (statusFilter !== 'All') params.isActive = statusFilter === 'Active';
         if (searchTerm) params.search = searchTerm;
         const res = await hrService.getSalaryStructures(params);
-        setSalaryStructures(res?.data?.data?.structures || []);
+        const sData = unwrapData(res, {});
+        setSalaryStructures(Array.isArray(sData) ? sData : (sData?.structures || []));
       } else if (subtab === 'processing') {
         const params = { limit: 100 };
         if (deptFilter !== 'All') params.department = deptFilter;
         if (periodFilter) params.period = periodFilter;
         const res = await hrService.getPayrollRuns(params);
-        setPayrollRuns(res?.data?.data || []);
+        const runs = unwrapData(res, []);
+        setPayrollRuns(Array.isArray(runs) ? runs : (runs?.payrolls || runs?.runs || []));
       } else if (subtab === 'payslips') {
         const params = { limit: 100 };
         if (deptFilter !== 'All') params.department = deptFilter;
@@ -117,19 +108,21 @@ export default function HRPayrollTab({ user }) {
         if (statusFilter !== 'All') params.paymentStatus = statusFilter.toLowerCase();
         if (searchTerm) params.search = searchTerm;
         const res = await hrService.getPayslips(params);
-        setPayslips(res?.data?.data?.payslips || []);
+        const pData = unwrapData(res, {});
+        setPayslips(Array.isArray(pData) ? pData : (pData?.payslips || []));
       } else if (subtab === 'payments') {
         const params = { limit: 100 };
         if (deptFilter !== 'All') params.department = deptFilter;
         if (statusFilter !== 'All') params.paymentStatus = statusFilter.toLowerCase();
         const res = await hrService.getPayslips(params);
-        setPayslips(res?.data?.data?.payslips || []);
+        const pData = unwrapData(res, {});
+        setPayslips(Array.isArray(pData) ? pData : (pData?.payslips || []));
       } else if (subtab === 'reports') {
         const res = await hrService.getPayrollReports();
-        setReportsData(res?.data?.data || null);
+        setReportsData(unwrapData(res, null));
       } else if (subtab === 'settings') {
         const res = await hrService.getPayrollSettings();
-        setSettingsData(res?.data?.data || {});
+        setSettingsData(unwrapData(res, {}));
       }
       setIsAuthorized(true);
     } catch (err) {
@@ -158,17 +151,14 @@ export default function HRPayrollTab({ user }) {
   };
 
   // CSV Export
-  const handleExportCSV = async () => {
+  const _handleExportCSV = async () => {
     try {
       const res = await hrService.exportPayrollCSV();
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `Hospital_Payroll_Report_${new Date().toISOString().substring(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      triggerBlobDownload(
+        res,
+        `Hospital_Payroll_Report_${new Date().toISOString().substring(0, 10)}.csv`,
+        'text/csv;charset=utf-8;'
+      );
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to export CSV.');
     }

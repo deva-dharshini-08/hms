@@ -167,15 +167,15 @@ export default function ImagingRequestsTab({ onNavigateTab }) {
   // ── Load Lookups (Doctors, Procedures, Staff) ─────────────────────
   useEffect(() => {
     radiologyService.getDoctors()
-      .then((res) => setDoctorsList(res.data?.data || []))
+      .then((res) => setDoctorsList(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load doctors lookup:', err.message));
 
     radiologyService.getProcedures()
-      .then((res) => setProceduresCatalog(res.data?.data || []))
+      .then((res) => setProceduresCatalog(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load procedures catalog:', err.message));
 
     radiologyService.getStaff()
-      .then((res) => setStaffList(res.data?.data || []))
+      .then((res) => setStaffList(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load radiology staff:', err.message));
   }, []);
 
@@ -202,16 +202,19 @@ export default function ImagingRequestsTab({ onNavigateTab }) {
 
     radiologyService.getRequests(params)
       .then((res) => {
-        if (res.data?.success) {
-          setRequests(res.data.data || []);
-          if (res.data.summary) {
-            setSummary(res.data.summary);
+        if (res?.success || res?.data?.success) {
+          const reqData = res?.data?.data || res?.data;
+          setRequests(Array.isArray(reqData) ? reqData : (reqData?.requests || []));
+          const sum = res?.summary || res?.data?.summary;
+          if (sum) {
+            setSummary(sum);
           }
-          if (res.data.pagination) {
+          const pag = res?.pagination || res?.data?.pagination;
+          if (pag) {
             setPagination((prev) => ({
               ...prev,
-              total: res.data.pagination.total,
-              pages: res.data.pagination.pages,
+              total: pag.total,
+              pages: pag.pages,
             }));
           }
         } else {
@@ -281,7 +284,8 @@ export default function ImagingRequestsTab({ onNavigateTab }) {
       setSearchingPatients(true);
       radiologyService.searchPatients({ query: patientSearchQuery.trim() })
         .then((res) => {
-          setPatientSearchResults(res.data?.data || []);
+          const pData = res?.data?.data || res?.data;
+          setPatientSearchResults(Array.isArray(pData) ? pData : (pData?.patients || []));
         })
         .catch((err) => console.warn('Patient search error:', err.message))
         .finally(() => setSearchingPatients(false));
@@ -354,16 +358,17 @@ export default function ImagingRequestsTab({ onNavigateTab }) {
 
     try {
       const res = await radiologyService.uploadAttachment(formData);
-      if (res.data?.success && res.data?.data) {
+      const att = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && att) {
         setCreateForm((prev) => ({
           ...prev,
           attachments: [
             ...prev.attachments,
             {
-              name: res.data.data.name,
-              url: res.data.data.url,
-              fileType: res.data.data.fileType,
-              size: res.data.data.size,
+              name: att.name,
+              url: att.url,
+              fileType: att.fileType,
+              size: att.size,
               uploadedAt: new Date().toISOString(),
             },
           ],
@@ -423,8 +428,9 @@ export default function ImagingRequestsTab({ onNavigateTab }) {
     setInspectLoading(true);
     try {
       const res = await radiologyService.getRequestById(item._id || item.id);
-      if (res.data?.success && res.data?.data) {
-        setInspectItem(res.data.data);
+      const detail = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && detail) {
+        setInspectItem(detail);
       }
     } catch (err) {
       console.warn('Could not reload fresh inspection item:', err.message);

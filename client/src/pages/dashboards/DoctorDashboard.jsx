@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { doctorService } from '../../services/doctor.service';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import {
   Calendar,
   Clock,
@@ -751,6 +752,8 @@ export default function DoctorDashboard() {
         <DoctorProfileTab
           onNavigateTab={handleTabChange}
         />
+      ) : activeTab === 'my-attendance' ? (
+        <StaffSelfAttendanceTab />
       ) : activeTab === 'settings' ? (
         <DoctorSettingsTab
           onNavigateTab={handleTabChange}

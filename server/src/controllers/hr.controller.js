@@ -46,60 +46,16 @@ const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const hrReportService = require('../services/hrReport.service');
-
-function parseTimeToMinutes(timeStr) {
-  if (!timeStr) return 0;
-  const match = timeStr.trim().match(/(\d+):?(\d+)?\s*(AM|PM)?/i);
-  if (!match) return 0;
-  let h = parseInt(match[1], 10);
-  const m = parseInt(match[2] || '0', 10);
-  const meridiem = (match[3] || '').toUpperCase();
-  if (meridiem === 'PM' && h < 12) h += 12;
-  if (meridiem === 'AM' && h === 12) h = 0;
-  return h * 60 + m;
-}
-
-function parseShiftTimes(startTimeStr, endTimeStr, workDateStr) {
-  const startMinutes = parseTimeToMinutes(startTimeStr || '09:00 AM');
-  const endMinutes = parseTimeToMinutes(endTimeStr || '05:00 PM');
-  const isOvernight = startMinutes > endMinutes;
-
-  const parts = (workDateStr || new Date().toISOString().split('T')[0]).split('-').map(Number);
-  const y = parts[0] || new Date().getFullYear();
-  const m = parts[1] || 1;
-  const d = parts[2] || 1;
-
-  const startH = Math.floor(startMinutes / 60);
-  const startM = startMinutes % 60;
-  const endH = Math.floor(endMinutes / 60);
-  const endM = endMinutes % 60;
-
-  const scheduledStart = new Date(Date.UTC(y, m - 1, d, startH, startM, 0, 0));
-  let scheduledEnd;
-  let shiftEndDateStr = workDateStr;
-
-  if (isOvernight) {
-    const nextDay = new Date(Date.UTC(y, m - 1, d + 1, endH, endM, 0, 0));
-    scheduledEnd = nextDay;
-    shiftEndDateStr = nextDay.toISOString().split('T')[0];
-  } else {
-    scheduledEnd = new Date(Date.UTC(y, m - 1, d, endH, endM, 0, 0));
-  }
-
-  const durationHours = isOvernight
-    ? ((24 * 60 - startMinutes) + endMinutes) / 60
-    : (endMinutes - startMinutes) / 60;
-
-  return {
-    startMinutes,
-    endMinutes,
-    isOvernight,
-    scheduledStart,
-    scheduledEnd,
-    shiftEndDateStr,
-    durationHours: Math.max(0, durationHours),
-  };
-}
+const {
+  getDateStrInTimezone,
+  parseTimeToMinutes,
+  parseShiftTimes,
+  computeAttendanceMetrics,
+  findMatchingHoliday,
+  isWeeklyOffDay,
+  summarizeAttendanceForPayroll,
+  NON_PUNCH_STATUSES,
+} = require('../utils/attendanceHelpers');
 
 function validateTimeFormat(timeStr) {
   if (!timeStr || typeof timeStr !== 'string') return false;
@@ -2166,7 +2122,8 @@ class HRController {
       const ctx = await this._resolveContext(req);
       const hospitalId = ctx.hospitalId;
 
-      const dateStr = requestedDate || new Date().toISOString().split('T')[0];
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const dateStr = requestedDate || getDateStrInTimezone(new Date(), timezone);
       const targetDateStart = new Date(`${dateStr}T00:00:00.000Z`);
       const targetDateEnd = new Date(`${dateStr}T23:59:59.999Z`);
 
@@ -2306,6 +2263,131 @@ class HRController {
   }
 
   /**
+   * GET /api/v1/hr/attendance/monthly-summary
+   * Monthly attendance aggregation across all eligible staff with department & branch isolation
+   */
+  async getMonthlyAttendanceSummary(req, res, next) {
+    try {
+      const ctx = await this._resolveContext(req);
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const nowDateStr = getDateStrInTimezone(new Date(), timezone);
+      const [defaultYear, defaultMonth] = nowDateStr.split('-').map(Number);
+
+      const year = Math.max(2000, parseInt(req.query.year, 10) || defaultYear);
+      const month = Math.min(12, Math.max(1, parseInt(req.query.month, 10) || defaultMonth));
+      const { department = 'all', branch = 'all', search = '' } = req.query;
+
+      const monthStr = String(month).padStart(2, '0');
+      const monthPrefix = `${year}-${monthStr}`;
+
+      const empFilter = {
+        roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
+        isActive: true,
+        status: { $ne: 'inactive' },
+      };
+      if (ctx.hospitalId) {
+        empFilter.$or = [{ hospital: ctx.hospitalId }, { hospitalId: ctx.hospitalId }];
+      }
+      if (branch && branch !== 'all') empFilter.hospitalBranch = branch;
+      if (department && department !== 'all') empFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+      if (search && search.trim()) {
+        const sRegex = new RegExp(search.trim(), 'i');
+        empFilter.$and = [
+          { $or: [{ firstName: sRegex }, { lastName: sRegex }, { employeeId: sRegex }, { email: sRegex }] },
+        ];
+      }
+
+      const employees = await User.find(empFilter)
+        .select('_id firstName lastName email department designation employeeId hospitalBranch avatar')
+        .sort({ department: 1, firstName: 1 })
+        .lean();
+
+      const attFilter = {
+        dateStr: { $regex: new RegExp(`^${monthPrefix}`) },
+      };
+      if (ctx.hospitalId) attFilter.hospital = ctx.hospitalId;
+      if (branch && branch !== 'all') attFilter.hospitalBranch = branch;
+      if (department && department !== 'all') attFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+
+      const records = await Attendance.find(attFilter).lean();
+      const byEmployee = new Map();
+      for (const rec of records) {
+        const key = rec.employee?.toString();
+        if (!key) continue;
+        if (!byEmployee.has(key)) byEmployee.set(key, []);
+        byEmployee.get(key).push(rec);
+      }
+
+      let totalPresentDays = 0;
+      let totalLateDays = 0;
+      let totalHalfDays = 0;
+      let totalAbsentDays = 0;
+      let totalLeaveDays = 0;
+      let totalHolidayDays = 0;
+      let totalWorkingHours = 0;
+      let totalOvertimeHours = 0;
+
+      const staffSummaries = employees.map((emp) => {
+        const empRecords = byEmployee.get(emp._id.toString()) || [];
+        const agg = summarizeAttendanceForPayroll(empRecords);
+        const recordedDays = empRecords.length;
+        const attendancePercentage =
+          recordedDays > 0 ? parseFloat(((agg.presentDays / recordedDays) * 100).toFixed(1)) : 0;
+
+        totalPresentDays += agg.presentDays;
+        totalLateDays += agg.lateDays;
+        totalHalfDays += agg.halfDays;
+        totalAbsentDays += agg.absentDays;
+        totalLeaveDays += agg.leaveDays;
+        totalHolidayDays += agg.holidayDays;
+        totalWorkingHours += agg.totalHours;
+        totalOvertimeHours += agg.overtimeHours;
+
+        return {
+          employee: emp,
+          recordedDays,
+          presentDays: agg.presentDays,
+          lateDays: agg.lateDays,
+          halfDays: agg.halfDays,
+          absentDays: agg.absentDays,
+          leaveDays: agg.leaveDays,
+          holidayDays: agg.holidayDays,
+          totalWorkingHours: agg.totalHours,
+          totalOvertimeHours: agg.overtimeHours,
+          attendancePercentage,
+        };
+      });
+
+      const totalRecordedDays = records.length;
+      const overallAttendanceRate =
+        totalRecordedDays > 0 ? parseFloat(((totalPresentDays / totalRecordedDays) * 100).toFixed(1)) : 0;
+
+      return ApiResponse.success(res, 'Monthly attendance summary retrieved', {
+        month,
+        year,
+        monthPrefix,
+        kpis: {
+          totalStaff: employees.length,
+          totalRecords: totalRecordedDays,
+          totalPresentDays,
+          totalLateDays,
+          totalHalfDays,
+          totalAbsentDays,
+          totalLeaveDays,
+          totalHolidayDays,
+          totalWorkingHours: parseFloat(totalWorkingHours.toFixed(2)),
+          totalOvertimeHours: parseFloat(totalOvertimeHours.toFixed(2)),
+          overallAttendanceRate,
+        },
+        staffSummaries,
+      });
+    } catch (err) {
+      logger.error('HR getMonthlyAttendanceSummary error:', err);
+      return next(err);
+    }
+  }
+
+  /**
    * GET /api/v1/hr/attendance
    * Daily & Date-Range Attendance Roster with multi-criteria filtering & search
    */
@@ -2343,7 +2425,8 @@ class HRController {
       } else if (requestedDate) {
         filter.dateStr = requestedDate;
       } else {
-        filter.dateStr = new Date().toISOString().split('T')[0];
+        const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+        filter.dateStr = getDateStrInTimezone(new Date(), timezone);
       }
 
       // Search by employee name, ID, email
@@ -2427,6 +2510,11 @@ class HRController {
       } = req.body;
 
       const ctx = await this._resolveContext(req);
+      const callerRole = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+      if (callerRole === 'PATIENT') {
+        throw new ApiError(403, 'Access denied: Patient accounts cannot access staff attendance.');
+      }
+
       let targetEmpId = req.user?._id;
 
       // Non-HR users can only check in for themselves
@@ -2438,17 +2526,31 @@ class HRController {
       }
 
       const emp = await User.findById(targetEmpId);
-      if (!emp || !emp.isActive) {
-        throw new ApiError(404, 'Active employee record not found.');
+      if (!emp || !emp.isActive || emp.status === 'inactive' || emp.roleName === 'PATIENT') {
+        throw new ApiError(404, 'Active eligible employee record not found.');
       }
 
-      const checkInDate = checkInTime ? new Date(checkInTime) : new Date();
-      const dateStr = checkInDate.toISOString().split('T')[0];
+      const empHospitalId = (emp.hospital || emp.hospitalId)?.toString();
+      if (!ctx.isSuperAdmin && ctx.hospitalId && empHospitalId && empHospitalId !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Employee belongs to a different hospital.');
+      }
 
-      // Concurrency & Duplicate Check-In Prevention
-      const existing = await Attendance.findOne({ employee: emp._id, dateStr });
-      if (existing && existing.checkIn) {
-        throw new ApiError(400, `Duplicate check-in: Employee is already checked in for ${dateStr} at ${existing.checkIn.toLocaleTimeString()}.`);
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const checkInDate = checkInTime ? new Date(checkInTime) : new Date();
+      if (Number.isNaN(checkInDate.getTime())) {
+        throw new ApiError(400, 'Invalid check-in timestamp.');
+      }
+      const dateStr = getDateStrInTimezone(checkInDate, timezone);
+
+      // Approved Leave Rule: block self/standard check-in on an approved leave day
+      const approvedLeave = await Leave.findOne({
+        $or: [{ employee: emp._id }, { doctor: emp._id }],
+        status: 'Approved',
+        startDate: { $lte: new Date(`${dateStr}T23:59:59.999Z`) },
+        endDate: { $gte: new Date(`${dateStr}T00:00:00.000Z`) },
+      }).lean();
+      if (approvedLeave) {
+        throw new ApiError(400, `Employee is on approved leave on ${dateStr} (${approvedLeave.leaveType || 'Leave'}).`);
       }
 
       // Shift Lookup & Timing Verification
@@ -2462,26 +2564,64 @@ class HRController {
         });
       }
 
+      // Concurrency & Duplicate Check-In Prevention (allows multiple distinct shifts once prior shift is checked out)
+      const openCheckIn = await Attendance.findOne({
+        employee: emp._id,
+        dateStr,
+        checkIn: { $ne: null },
+        checkOut: null,
+      });
+      if (openCheckIn) {
+        throw new ApiError(400, `Duplicate check-in: Employee is already checked in for ${dateStr} at ${openCheckIn.checkIn.toLocaleTimeString()}. Please check out first.`);
+      }
+
+      const sameShiftExisting = await Attendance.findOne({
+        employee: emp._id,
+        dateStr,
+        shift: shiftDoc?._id || null,
+      });
+      if (sameShiftExisting && sameShiftExisting.checkIn) {
+        throw new ApiError(400, `Duplicate check-in: Employee already has a check-in for this shift on ${dateStr}.`);
+      }
+
+      const nullShiftNonPunch = await Attendance.findOne({
+        employee: emp._id,
+        dateStr,
+        shift: null,
+        status: { $in: ['absent', 'on_leave', 'holiday', 'weekly_off'] },
+      });
+      if (nullShiftNonPunch) {
+        throw new ApiError(
+          409,
+          `Attendance conflict: A ${nullShiftNonPunch.status} record already exists for ${dateStr}. An HR administrator must update the existing record before check-in.`
+        );
+      }
+
       const shiftStartTimeStr = shiftDoc?.startTime || '09:00 AM';
       const shiftEndTimeStr = shiftDoc?.endTime || '05:00 PM';
-      const shiftTimes = parseShiftTimes(shiftStartTimeStr, shiftEndTimeStr, dateStr);
 
       // Hospital HR Policy Grace Period
       const hrSetting = ctx.hospitalId ? await HRSetting.findOne({ hospital: ctx.hospitalId }).lean() : null;
       const lateGraceMinutes = hrSetting?.lateGracePeriodMinutes ?? 15;
 
-      // Late Arrival Calculation
-      let lateMinutes = 0;
-      let status = 'checked_in';
-      const graceEnd = new Date(shiftTimes.scheduledStart.getTime() + lateGraceMinutes * 60 * 1000);
-
-      if (checkInDate.getTime() > graceEnd.getTime()) {
-        lateMinutes = Math.max(0, Math.round((checkInDate.getTime() - shiftTimes.scheduledStart.getTime()) / 60000));
-        status = 'late';
-      }
+      const metrics = computeAttendanceMetrics({
+        checkIn: checkInDate,
+        checkOut: null,
+        shiftStartTime: shiftStartTimeStr,
+        shiftEndTime: shiftEndTimeStr,
+        workDateStr: dateStr,
+        timezone,
+        lateGraceMinutes,
+        workHoursPerDay: hrSetting?.workHoursPerDay ?? 8,
+        halfDayCutoffHours: hrSetting?.halfDayCutoffHours ?? 4,
+        requestedStatus: 'checked_in',
+      });
+      const lateMinutes = metrics.lateMinutes;
+      const status = metrics.status;
+      const shiftTimes = metrics.shiftTimes;
 
       const record = await Attendance.findOneAndUpdate(
-        { employee: emp._id, dateStr },
+        { employee: emp._id, dateStr, shift: shiftDoc?._id || null },
         {
           $set: {
             employee: emp._id,
@@ -2551,6 +2691,11 @@ class HRController {
       } = req.body;
 
       const ctx = await this._resolveContext(req);
+      const callerRole = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+      if (callerRole === 'PATIENT') {
+        throw new ApiError(403, 'Access denied: Patient accounts cannot access staff attendance.');
+      }
+
       let targetEmpId = req.user?._id;
 
       if (employeeId && employeeId !== req.user?._id?.toString()) {
@@ -2575,11 +2720,18 @@ class HRController {
         throw new ApiError(400, 'Checkout without check-in is rejected. No active check-in record found for this employee.');
       }
 
+      if (!ctx.isSuperAdmin && ctx.hospitalId && record.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Attendance record belongs to a different hospital.');
+      }
+
       if (record.checkOut) {
         throw new ApiError(400, 'Duplicate checkout is prevented. This attendance record already has a recorded check-out.');
       }
 
       const checkOutDate = checkOutTime ? new Date(checkOutTime) : new Date();
+      if (Number.isNaN(checkOutDate.getTime())) {
+        throw new ApiError(400, 'Invalid checkout timestamp.');
+      }
 
       if (checkOutDate.getTime() < record.checkIn.getTime()) {
         throw new ApiError(400, 'Invalid checkout time: Checkout cannot be earlier than check-in time.');
@@ -2587,35 +2739,24 @@ class HRController {
 
       // HR Operational Policies
       const hrSetting = ctx.hospitalId ? await HRSetting.findOne({ hospital: ctx.hospitalId }).lean() : null;
-      const workHoursPerDay = hrSetting?.workHoursPerDay ?? 8;
-      const halfDayCutoffHours = hrSetting?.halfDayCutoffHours ?? 4;
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const metrics = computeAttendanceMetrics({
+        checkIn: record.checkIn,
+        checkOut: checkOutDate,
+        totalBreakMinutes: record.totalBreakMinutes || 0,
+        shiftStartTime: record.shiftStartTime,
+        shiftEndTime: record.shiftEndTime,
+        workDateStr: record.dateStr,
+        timezone,
+        lateGraceMinutes: hrSetting?.lateGracePeriodMinutes ?? 15,
+        workHoursPerDay: hrSetting?.workHoursPerDay ?? 8,
+        halfDayCutoffHours: hrSetting?.halfDayCutoffHours ?? 4,
+      });
 
-      // Net working duration calculation (deducting recorded break minutes)
-      const grossMinutes = Math.max(0, Math.round((checkOutDate.getTime() - record.checkIn.getTime()) / 60000));
-      const netMinutes = Math.max(0, grossMinutes - (record.totalBreakMinutes || 0));
-      const workingHours = parseFloat((netMinutes / 60).toFixed(2));
-
-      // Early Departure calculation against scheduled shift end
-      const shiftTimes = parseShiftTimes(record.shiftStartTime, record.shiftEndTime, record.dateStr);
-      let earlyDepartureMinutes = 0;
-      if (checkOutDate.getTime() < shiftTimes.scheduledEnd.getTime()) {
-        earlyDepartureMinutes = Math.max(0, Math.round((shiftTimes.scheduledEnd.getTime() - checkOutDate.getTime()) / 60000));
-      }
-
-      // Status determination based on hours and prior lateness
-      let finalStatus = 'present';
-      if (workingHours < halfDayCutoffHours) {
-        finalStatus = 'half_day';
-      } else if (record.status === 'late' || record.lateMinutes > 0) {
-        finalStatus = 'late';
-      }
-
-      // Overtime calculation beyond standard shift duration
-      const expectedHours = shiftTimes.durationHours || workHoursPerDay;
-      let overtimeHours = 0;
-      if (workingHours > expectedHours) {
-        overtimeHours = parseFloat((workingHours - expectedHours).toFixed(2));
-      }
+      const workingHours = metrics.workingHours;
+      const earlyDepartureMinutes = metrics.earlyDepartureMinutes;
+      const overtimeHours = metrics.overtimeHours;
+      const finalStatus = metrics.status;
 
       record.checkOut = checkOutDate;
       record.workingHours = workingHours;
@@ -2675,6 +2816,11 @@ class HRController {
       }
 
       const ctx = await this._resolveContext(req);
+      const callerRole = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+      if (callerRole === 'PATIENT') {
+        throw new ApiError(403, 'Access denied: Patient accounts cannot access staff attendance.');
+      }
+
       let targetEmpId = req.user?._id;
 
       if (employeeId && employeeId !== req.user?._id?.toString()) {
@@ -2695,6 +2841,14 @@ class HRController {
 
       if (!record || !record.checkIn) {
         throw new ApiError(400, 'No active check-in found to record break for.');
+      }
+
+      if (!ctx.isHR && record.employee?.toString() !== req.user?._id?.toString()) {
+        throw new ApiError(403, 'Access denied: You can only record breaks for your own attendance.');
+      }
+
+      if (!ctx.isSuperAdmin && ctx.hospitalId && record.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Attendance record belongs to a different hospital.');
       }
 
       const eventTime = breakTime ? new Date(breakTime) : new Date();
@@ -2769,6 +2923,10 @@ class HRController {
       // Regular employee can only submit corrections for their own records
       if (!ctx.isHR && record.employee.toString() !== req.user?._id?.toString()) {
         throw new ApiError(403, 'Access denied: You can only request corrections for your own attendance.');
+      }
+
+      if (!ctx.isSuperAdmin && ctx.hospitalId && record.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Attendance record belongs to a different hospital.');
       }
 
       if (record.correctionStatus === 'pending') {
@@ -2938,15 +3096,24 @@ class HRController {
       const { startDate, endDate, month, year, status = 'all', page = 1, limit = 50 } = req.query;
 
       const ctx = await this._resolveContext(req);
+      const callerRole = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+      if (callerRole === 'PATIENT') {
+        throw new ApiError(403, 'Access denied: Patient accounts cannot access staff attendance.');
+      }
 
       // Non-HR employees can only view their own records
       if (!ctx.isHR && id !== req.user?._id?.toString()) {
         throw new ApiError(403, "Access denied: Employees cannot view other employees' attendance.");
       }
 
-      const emp = await User.findById(id).select('firstName lastName email department designation employeeId hospitalBranch avatar').lean();
-      if (!emp) {
-        throw new ApiError(404, 'Employee record not found.');
+      const emp = await User.findById(id).select('firstName lastName email department designation employeeId hospitalBranch hospital hospitalId roleName avatar').lean();
+      if (!emp || emp.roleName === 'PATIENT') {
+        throw new ApiError(404, 'Eligible employee record not found.');
+      }
+
+      const empHospitalId = (emp.hospital || emp.hospitalId)?.toString();
+      if (!ctx.isSuperAdmin && ctx.hospitalId && empHospitalId && empHospitalId !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Employee belongs to a different hospital.');
       }
 
       const filter = { employee: id };
@@ -3001,8 +3168,11 @@ class HRController {
       const totalDays = allPeriodRecords.length;
       const attendancePercentage = totalDays > 0 ? parseFloat(((presentDays / totalDays) * 100).toFixed(1)) : 0;
 
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
       return ApiResponse.success(res, 'Employee attendance history retrieved', {
         employee: emp,
+        timezone,
+        todayDateStr: getDateStrInTimezone(new Date(), timezone),
         stats: {
           totalDays,
           presentDays,
@@ -3202,7 +3372,8 @@ class HRController {
       } else if (requestedDate) {
         filter.dateStr = requestedDate;
       } else {
-        filter.dateStr = new Date().toISOString().split('T')[0];
+        const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+        filter.dateStr = getDateStrInTimezone(new Date(), timezone);
       }
 
       const records = await Attendance.find(filter)
@@ -3294,14 +3465,25 @@ class HRController {
         throw new ApiError(404, 'Attendance record not found.');
       }
 
+      if (!ctx.isSuperAdmin && ctx.hospitalId && record.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Attendance record belongs to a different hospital.');
+      }
+
+      const nextCheckIn = checkIn !== undefined ? (checkIn ? new Date(checkIn) : null) : record.checkIn;
+      const nextCheckOut = checkOut !== undefined ? (checkOut ? new Date(checkOut) : null) : record.checkOut;
+
+      if (nextCheckIn && nextCheckOut && nextCheckOut.getTime() < nextCheckIn.getTime()) {
+        throw new ApiError(400, 'Invalid checkout time: Checkout cannot be earlier than check-in time.');
+      }
+
       // Preserve previous values in correction history
       const prev = {
         previousCheckIn: record.checkIn,
         previousCheckOut: record.checkOut,
         previousStatus: record.status,
         previousWorkingHours: record.workingHours,
-        correctedCheckIn: checkIn ? new Date(checkIn) : record.checkIn,
-        correctedCheckOut: checkOut ? new Date(checkOut) : record.checkOut,
+        correctedCheckIn: nextCheckIn,
+        correctedCheckOut: nextCheckOut,
         correctedStatus: status || record.status,
         correctedWorkingHours: record.workingHours,
         reason: reason.trim(),
@@ -3309,8 +3491,8 @@ class HRController {
         changedAt: new Date(),
       };
 
-      if (checkIn) record.checkIn = new Date(checkIn);
-      if (checkOut) record.checkOut = new Date(checkOut);
+      record.checkIn = nextCheckIn;
+      record.checkOut = nextCheckOut;
       if (status) record.status = status;
       if (notes) record.notes = notes.trim();
 
@@ -3324,13 +3506,29 @@ class HRController {
         }
       }
 
-      // Recalculate working hours if both checkIn and checkOut exist
-      if (record.checkIn && record.checkOut) {
-        const gross = Math.max(0, Math.round((record.checkOut.getTime() - record.checkIn.getTime()) / 60000));
-        const net = Math.max(0, gross - (record.totalBreakMinutes || 0));
-        record.workingHours = parseFloat((net / 60).toFixed(2));
-        prev.correctedWorkingHours = record.workingHours;
-      }
+      const hrSetting = ctx.hospitalId ? await HRSetting.findOne({ hospital: ctx.hospitalId }).lean() : null;
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const metrics = computeAttendanceMetrics({
+        checkIn: record.checkIn,
+        checkOut: record.checkOut,
+        totalBreakMinutes: record.totalBreakMinutes || 0,
+        shiftStartTime: record.shiftStartTime,
+        shiftEndTime: record.shiftEndTime,
+        workDateStr: record.dateStr,
+        timezone,
+        lateGraceMinutes: hrSetting?.lateGracePeriodMinutes ?? 15,
+        workHoursPerDay: hrSetting?.workHoursPerDay ?? 8,
+        halfDayCutoffHours: hrSetting?.halfDayCutoffHours ?? 4,
+        requestedStatus: status || record.status,
+      });
+
+      record.lateMinutes = metrics.lateMinutes;
+      record.earlyDepartureMinutes = metrics.earlyDepartureMinutes;
+      record.workingHours = metrics.workingHours;
+      record.overtimeHours = metrics.overtimeHours;
+      record.isOvernight = metrics.isOvernight;
+      record.shiftEndDateStr = metrics.shiftEndDateStr;
+      prev.correctedWorkingHours = record.workingHours;
 
       if (!record.correctionHistory) record.correctionHistory = [];
       record.correctionHistory.push(prev);
@@ -3381,69 +3579,130 @@ class HRController {
       }
 
       const ctx = await this._resolveContext(req);
-      const emp = await User.findById(employeeId);
-      if (!emp) {
-        throw new ApiError(404, 'Employee not found.');
+      if (!ctx.isHR) {
+        throw new ApiError(403, 'Unauthorized: Only HR staff and administrators can record attendance.');
       }
 
-      const dateStr = reqDate || new Date().toISOString().split('T')[0];
+      const emp = await User.findById(employeeId);
+      if (!emp || !emp.isActive || emp.status === 'inactive' || emp.roleName === 'PATIENT') {
+        throw new ApiError(404, 'Active eligible employee not found.');
+      }
+
+      const empHospitalId = (emp.hospital || emp.hospitalId)?.toString();
+      if (!ctx.isSuperAdmin && ctx.hospitalId && empHospitalId && empHospitalId !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Access denied: Employee belongs to a different hospital.');
+      }
+
+      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
+      const dateStr = reqDate || getDateStrInTimezone(new Date(), timezone);
       const dateObj = new Date(`${dateStr}T00:00:00.000Z`);
 
       let shiftDoc = null;
       if (shiftId) {
         shiftDoc = await Shift.findById(shiftId);
+      } else {
+        shiftDoc = await Shift.findOne({ assignedEmployees: emp._id, isActive: { $ne: false } });
       }
 
-      const checkInDate = checkInTime ? new Date(checkInTime) : new Date();
+      // Prevent accidental duplicate attendance record for the same employee, date & shift
+      const existing = await Attendance.findOne({
+        employee: emp._id,
+        dateStr,
+        shift: shiftDoc?._id || null,
+      });
+      if (existing) {
+        throw new ApiError(409, `Duplicate attendance prevented: A record already exists for this staff member on ${dateStr}. Use update/correction instead.`);
+      }
+
+      if (shiftDoc?._id) {
+        const nullShiftNonPunch = await Attendance.findOne({
+          employee: emp._id,
+          dateStr,
+          shift: null,
+          status: { $in: ['absent', 'on_leave', 'holiday', 'weekly_off'] },
+        });
+        if (nullShiftNonPunch) {
+          throw new ApiError(
+            409,
+            `Attendance conflict: A ${nullShiftNonPunch.status} record already exists for ${dateStr}. Use administrative update so correction history is preserved.`
+          );
+        }
+      }
+
+      const hrSetting = ctx.hospitalId ? await HRSetting.findOne({ hospital: ctx.hospitalId }).lean() : null;
+      const matchingHoliday = findMatchingHoliday(ctx.hospitalSetting, dateStr, emp.hospitalBranch);
+      const weeklyOff = isWeeklyOffDay(hrSetting, dateStr);
+
+      let effectiveStatus = status;
+      if (!req.body.status && matchingHoliday) effectiveStatus = 'holiday';
+      else if (!req.body.status && weeklyOff) effectiveStatus = 'weekly_off';
+
+      const isNonPunch = NON_PUNCH_STATUSES.has(effectiveStatus);
+      const checkInDate = checkInTime ? new Date(checkInTime) : (isNonPunch ? null : new Date());
       const checkOutDate = checkOutTime ? new Date(checkOutTime) : null;
 
       const shiftStartStr = shiftDoc?.startTime || '09:00 AM';
       const shiftEndStr = shiftDoc?.endTime || '05:00 PM';
-      const shiftTimes = parseShiftTimes(shiftStartStr, shiftEndStr, dateStr);
 
-      const hrSetting = ctx.hospitalId ? await HRSetting.findOne({ hospital: ctx.hospitalId }).lean() : null;
-      const lateGrace = hrSetting?.lateGracePeriodMinutes ?? 15;
-
-      let lateMinutes = 0;
-      let workingHours = 0;
-
-      if (checkInDate.getTime() > shiftTimes.scheduledStart.getTime() + lateGrace * 60000) {
-        lateMinutes = Math.max(0, Math.round((checkInDate.getTime() - shiftTimes.scheduledStart.getTime()) / 60000));
-      }
-
-      if (checkInDate && checkOutDate) {
-        workingHours = Math.max(0, parseFloat(((checkOutDate - checkInDate) / (1000 * 60 * 60)).toFixed(2)));
-      }
-
-      const finalStatus = lateMinutes > 0 && status === 'present' ? 'late' : status;
-
-      const record = await Attendance.findOneAndUpdate(
-        { employee: emp._id, dateStr },
-        {
-          employee: emp._id,
-          hospital: ctx.hospitalId || emp.hospital,
-          hospitalBranch: emp.hospitalBranch || 'MAIN-01',
-          department: emp.department || 'General Medicine',
-          date: dateObj,
-          dateStr,
-          shift: shiftDoc?._id || null,
-          shiftName: shiftDoc?.name || 'General Shift',
-          shiftStartTime: shiftStartStr,
-          shiftEndTime: shiftEndStr,
+      let metrics;
+      try {
+        metrics = computeAttendanceMetrics({
           checkIn: checkInDate,
           checkOut: checkOutDate,
-          status: finalStatus,
-          lateMinutes,
-          workingHours,
-          isOvernight: shiftTimes.isOvernight,
-          shiftEndDateStr: shiftTimes.shiftEndDateStr,
-          notes: notes.trim(),
-          recordedBy: req.user?._id,
-          lastUpdatedBy: req.user?._id,
-        },
-        { upsert: true, new: true, runValidators: true }
-      );
+          shiftStartTime: shiftStartStr,
+          shiftEndTime: shiftEndStr,
+          workDateStr: dateStr,
+          timezone,
+          lateGraceMinutes: hrSetting?.lateGracePeriodMinutes ?? 15,
+          workHoursPerDay: hrSetting?.workHoursPerDay ?? 8,
+          halfDayCutoffHours: hrSetting?.halfDayCutoffHours ?? 4,
+          requestedStatus: effectiveStatus,
+        });
+      } catch (calcErr) {
+        throw new ApiError(calcErr.statusCode || 400, calcErr.message);
+      }
 
+      const record = await Attendance.create({
+        employee: emp._id,
+        hospital: ctx.hospitalId || emp.hospital,
+        hospitalBranch: emp.hospitalBranch || 'MAIN-01',
+        department: emp.department || 'General Medicine',
+        date: dateObj,
+        dateStr,
+        shift: shiftDoc?._id || null,
+        shiftName: shiftDoc?.name || 'General Shift',
+        shiftStartTime: shiftStartStr,
+        shiftEndTime: shiftEndStr,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        status: metrics.status,
+        lateMinutes: metrics.lateMinutes,
+        earlyDepartureMinutes: metrics.earlyDepartureMinutes,
+        workingHours: metrics.workingHours,
+        overtimeHours: metrics.overtimeHours,
+        isOvernight: metrics.isOvernight,
+        shiftEndDateStr: metrics.shiftEndDateStr,
+        notes: notes.trim(),
+        recordedBy: req.user?._id,
+        lastUpdatedBy: req.user?._id,
+      });
+
+      await AuditLog.create({
+        user: req.user?._id,
+        userEmail: req.user?.email || 'system@hospital.org',
+        action: 'ATTENDANCE_MANUAL_RECORD',
+        module: 'attendance',
+        resourceId: record._id.toString(),
+        status: 'SUCCESS',
+        details: {
+          employeeId: emp.employeeId,
+          dateStr,
+          status: record.status,
+          workingHours: record.workingHours,
+        },
+      });
+
+      await record.populate('employee', 'firstName lastName email department designation employeeId');
       return ApiResponse.success(res, 'Attendance recorded successfully', record);
     } catch (err) {
       logger.error('HR recordAttendance error:', err);
@@ -6527,16 +6786,7 @@ class HRController {
           dateStr: { $gte: startDateStr, $lte: endDateStr },
         }).lean();
 
-        let presentDays = 0;
-        let totalHours = 0;
-        let overtimeHours = 0;
-        attRecords.forEach((a) => {
-          if (['present', 'late', 'half_day', 'checked_in'].includes(a.status) || (a.workingHours || 0) > 0) {
-            presentDays += (a.status === 'half_day' ? 0.5 : 1);
-            totalHours += (a.workingHours || 0);
-          }
-          if (a.overtimeHours) overtimeHours += a.overtimeHours;
-        });
+        const { presentDays, totalHours, overtimeHours } = summarizeAttendanceForPayroll(attRecords);
 
         // 2. Leave Integration: query approved leave records
         const leaves = await Leave.find({
@@ -6808,16 +7058,7 @@ class HRController {
           dateStr: { $gte: startDateStr, $lte: endDateStr },
         }).lean();
 
-        let presentDays = 0;
-        let totalHours = 0;
-        let overtimeHours = 0;
-        attRecords.forEach((a) => {
-          if (['present', 'late', 'half_day', 'checked_in'].includes(a.status) || (a.workingHours || 0) > 0) {
-            presentDays += (a.status === 'half_day' ? 0.5 : 1);
-            totalHours += (a.workingHours || 0);
-          }
-          if (a.overtimeHours) overtimeHours += a.overtimeHours;
-        });
+        const { presentDays, totalHours, overtimeHours } = summarizeAttendanceForPayroll(attRecords);
 
         // Leave records (approved only)
         const leaves = await Leave.find({

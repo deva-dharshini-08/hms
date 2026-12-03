@@ -112,8 +112,9 @@ export default function HospitalStaffManagementTab({ onStaffChange }) {
     hospitalAdminService
       .getDepartments()
       .then((res) => {
-        if (isMounted && res.data?.data) {
-          setDepartments(res.data.data);
+        const depts = res?.data?.data || res?.data;
+        if (isMounted && Array.isArray(depts)) {
+          setDepartments(depts);
         }
       })
       .catch(() => {});

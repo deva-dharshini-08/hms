@@ -45,7 +45,7 @@ export default function AttendanceHistoryModal({
         page,
         limit: 15,
       });
-      setData(res?.data?.data || null);
+      setData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Failed to load employee attendance history:', err);
     } finally {

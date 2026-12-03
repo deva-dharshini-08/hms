@@ -11,37 +11,33 @@ import {
   Clock,
   Calendar,
   Search,
-  Filter,
-  CheckCircle2,
-  XCircle,
   AlertCircle,
-  UserCheck,
   RefreshCw,
-  PlusCircle,
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   History,
   Edit3,
-  Coffee,
   LogIn,
   LogOut,
-  Users,
-  Building,
-  ShieldCheck,
-  Sun,
-  Moon,
+  CalendarCheck,
+  Download,
+  BarChart3,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { triggerBlobDownload, unwrapData } from '../../../utils/apiResponse';
 import AttendanceDetailsModal from './components/AttendanceDetailsModal';
 import AttendanceCorrectionModal from './components/AttendanceCorrectionModal';
 import AttendanceCheckInOutModal from './components/AttendanceCheckInOutModal';
 import AttendanceHistoryModal from './components/AttendanceHistoryModal';
+import MarkAttendanceModal from './components/MarkAttendanceModal';
 
 export default function HRAttendanceTab({ user }) {
   // Filters & State
+  const [viewMode, setViewMode] = useState('daily'); // 'daily' | 'monthly'
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState(new Date().getFullYear());
   const [department, setDepartment] = useState('all');
   const [branch, setBranch] = useState('all');
   const [shift, setShift] = useState('all');
@@ -52,11 +48,14 @@ export default function HRAttendanceTab({ user }) {
   // Data
   const [summary, setSummary] = useState(null);
   const [records, setRecords] = useState([]);
+  const [monthlySummary, setMonthlySummary] = useState(null);
   const [shiftsList, setShiftsList] = useState([]);
   const [employeesList, setEmployeesList] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
+  const [monthlyLoading, setMonthlyLoading] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [exporting, setExporting] = useState(false);
 
   // Modals state
@@ -66,6 +65,7 @@ export default function HRAttendanceTab({ user }) {
   const [correctionMode, setCorrectionMode] = useState('request');
   const [isCheckInOutOpen, setIsCheckInOutOpen] = useState(false);
   const [checkInOutInitialMode, setCheckInOutInitialMode] = useState('check_in');
+  const [isMarkOpen, setIsMarkOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [selectedEmployeeForHistory, setSelectedEmployeeForHistory] = useState(null);
 
@@ -84,7 +84,7 @@ export default function HRAttendanceTab({ user }) {
         department,
         branch,
       });
-      setSummary(res?.data?.data || null);
+      setSummary(unwrapData(res, null));
     } catch (err) {
       console.error('Failed to load attendance summary:', err);
     } finally {
@@ -95,6 +95,7 @@ export default function HRAttendanceTab({ user }) {
   // Fetch Attendance Roster
   const fetchAttendance = useCallback(async () => {
     setLoading(true);
+    setFetchError('');
     try {
       const res = await hrService.getAttendance({
         date,
@@ -106,15 +107,36 @@ export default function HRAttendanceTab({ user }) {
         page,
         limit: 20,
       });
-      const data = res?.data?.data || {};
+      const data = unwrapData(res, {});
       setRecords(data.attendance || []);
       setPagination(data.pagination || { total: 0, totalPages: 1 });
     } catch (err) {
       console.error('Failed to load attendance records:', err);
+      setFetchError(err?.response?.data?.message || 'Unable to load attendance records.');
     } finally {
       setLoading(false);
     }
   }, [date, department, branch, shift, status, search, page]);
+
+  const fetchMonthlySummary = useCallback(async () => {
+    setMonthlyLoading(true);
+    setFetchError('');
+    try {
+      const res = await hrService.getMonthlyAttendanceSummary({
+        month,
+        year,
+        department,
+        branch,
+        search,
+      });
+      setMonthlySummary(unwrapData(res, null));
+    } catch (err) {
+      console.error('Failed to load monthly attendance summary:', err);
+      setFetchError(err?.response?.data?.message || 'Unable to load monthly attendance summary.');
+    } finally {
+      setMonthlyLoading(false);
+    }
+  }, [month, year, department, branch, search]);
 
   // Initial lookup for shifts & employees dropdowns
   useEffect(() => {
@@ -124,8 +146,10 @@ export default function HRAttendanceTab({ user }) {
           hrService.getShifts({ limit: 50 }),
           hrService.getEmployees({ limit: 150, status: 'active' }),
         ]);
-        setShiftsList(shiftRes?.data?.data?.shifts || []);
-        setEmployeesList(empRes?.data?.data?.employees || []);
+        const shiftsPayload = unwrapData(shiftRes, []);
+        const empsPayload = unwrapData(empRes, {});
+        setShiftsList(Array.isArray(shiftsPayload) ? shiftsPayload : (shiftsPayload?.shifts || []));
+        setEmployeesList(Array.isArray(empsPayload) ? empsPayload : (empsPayload?.employees || []));
       } catch (err) {
         console.error('Failed to load metadata:', err);
       }
@@ -135,35 +159,43 @@ export default function HRAttendanceTab({ user }) {
 
   useEffect(() => {
     fetchSummary();
-    fetchAttendance();
-  }, [fetchSummary, fetchAttendance]);
+    if (viewMode === 'daily') {
+      fetchAttendance();
+    } else {
+      fetchMonthlySummary();
+    }
+  }, [viewMode, fetchSummary, fetchAttendance, fetchMonthlySummary]);
 
   // Handle CSV Export
   const handleExport = async () => {
     setExporting(true);
     try {
-      const res = await hrService.exportAttendance({
-        date,
-        department,
-        branch,
-        status,
-      });
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `attendance_report_${date}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (err) {
-      alert('Failed to export attendance report.');
+      const monthStr = String(month).padStart(2, '0');
+      const lastDay = new Date(year, month, 0).getDate();
+      const params =
+        viewMode === 'monthly'
+          ? {
+              startDate: `${year}-${monthStr}-01`,
+              endDate: `${year}-${monthStr}-${String(lastDay).padStart(2, '0')}`,
+              department,
+              branch,
+              status,
+            }
+          : { date, department, branch, status };
+      const res = await hrService.exportAttendance(params);
+      triggerBlobDownload(
+        res,
+        viewMode === 'monthly' ? `attendance_monthly_${year}-${monthStr}.csv` : `attendance_report_${date}.csv`,
+        'text/csv;charset=utf-8;'
+      );
+    } catch {
+      setFetchError('Failed to export attendance report.');
     } finally {
       setExporting(false);
     }
   };
 
-  const getStatusBadge = (recStatus, lateMinutes = 0, earlyDepartureMinutes = 0) => {
+  const getStatusBadge = (recStatus, lateMinutes = 0, _earlyDepartureMinutes = 0) => {
     const map = {
       present: { bg: '#dcfce7', text: '#15803d', label: 'Present' },
       checked_in: { bg: '#e0f2fe', text: '#0369a1', label: 'Checked In' },
@@ -218,8 +250,74 @@ export default function HRAttendanceTab({ user }) {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {/* View Mode Switch */}
+            <div style={{ display: 'inline-flex', background: '#f1f5f9', borderRadius: '8px', padding: '0.2rem' }}>
+              <button
+                type="button"
+                onClick={() => setViewMode('daily')}
+                style={{
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '0.4rem 0.75rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: viewMode === 'daily' ? '#ffffff' : 'transparent',
+                  color: viewMode === 'daily' ? '#0f172a' : '#64748b',
+                  boxShadow: viewMode === 'daily' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                }}
+              >
+                Daily Log
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('monthly')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '0.4rem 0.75rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: viewMode === 'monthly' ? '#ffffff' : 'transparent',
+                  color: viewMode === 'monthly' ? '#0f172a' : '#64748b',
+                  boxShadow: viewMode === 'monthly' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                }}
+              >
+                <BarChart3 size={14} />
+                <span>Monthly Summary</span>
+              </button>
+            </div>
+
+            {isHR && (
+              <button
+                type="button"
+                onClick={() => setIsMarkOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  background: '#0f172a',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '0.55rem 1rem',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <CalendarCheck size={15} />
+                <span>Mark Attendance</span>
+              </button>
+            )}
+
             <button
+              type="button"
               onClick={() => {
                 setCheckInOutInitialMode('check_in');
                 setIsCheckInOutOpen(true);
@@ -243,6 +341,7 @@ export default function HRAttendanceTab({ user }) {
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setCheckInOutInitialMode('check_out');
                 setIsCheckInOutOpen(true);
@@ -265,24 +364,90 @@ export default function HRAttendanceTab({ user }) {
               <span>Record Check-Out</span>
             </button>
 
-            </div>
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={exporting}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                background: '#ffffff',
+                color: '#334155',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                padding: '0.55rem 0.9rem',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: exporting ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <Download size={15} />
+              <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Filters Row */}
         <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* Date Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.4rem 0.75rem' }}>
-            <Calendar size={15} style={{ color: '#0891b2' }} />
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setPage(1);
-              }}
-              style={{ border: 'none', fontSize: '0.85rem', outline: 'none', color: '#0f172a' }}
-            />
-          </div>
+          {viewMode === 'daily' ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.4rem 0.75rem' }}>
+              <Calendar size={15} style={{ color: '#0891b2' }} />
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setPage(1);
+                }}
+                style={{ border: 'none', fontSize: '0.85rem', outline: 'none', color: '#0f172a' }}
+              />
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <select
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
+                style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', background: '#ffffff', color: '#334155' }}
+              >
+                {Array.from({ length: 12 }, (_, idx) => (
+                  <option key={idx + 1} value={idx + 1}>
+                    {new Date(2026, idx, 1).toLocaleString('en-US', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={2020}
+                max={2035}
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                style={{ width: '88px', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', color: '#334155' }}
+              />
+            </div>
+          )}
+
+          {/* Branch Filter */}
+          <select
+            value={branch}
+            onChange={(e) => {
+              setBranch(e.target.value);
+              setPage(1);
+            }}
+            style={{
+              padding: '0.45rem 0.75rem',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              fontSize: '0.85rem',
+              background: '#ffffff',
+              color: '#334155',
+            }}
+          >
+            <option value="all">All Branches</option>
+            <option value="MAIN-01">Main Campus (MAIN-01)</option>
+            <option value="NORTH-02">North Wing (NORTH-02)</option>
+            <option value="SOUTH-03">South Clinic (SOUTH-03)</option>
+          </select>
 
           {/* Department Filter */}
           <select
@@ -460,6 +625,25 @@ export default function HRAttendanceTab({ user }) {
         </div>
       </div>
 
+      {fetchError && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6rem',
+            padding: '0.75rem 1rem',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: '10px',
+            color: '#b91c1c',
+            fontSize: '0.85rem',
+          }}
+        >
+          <AlertCircle size={16} />
+          <span>{fetchError}</span>
+        </div>
+      )}
+
       {/* Actionable Alerts Banner */}
       {summary?.pendingCorrectionsCount > 0 && (
         <div
@@ -512,7 +696,70 @@ export default function HRAttendanceTab({ user }) {
           boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
         }}
       >
-        {loading ? (
+        {viewMode === 'monthly' ? (
+          monthlyLoading ? (
+            <div style={{ textAlign: 'center', padding: '3.5rem', color: '#64748b' }}>
+              <RefreshCw className="animate-spin" size={26} style={{ margin: '0 auto 0.75rem auto', color: '#0891b2' }} />
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>Calculating monthly attendance summary...</p>
+            </div>
+          ) : (monthlySummary?.staffSummaries || []).length > 0 ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Employee</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Department</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Present</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Late</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Half Day</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Absent</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Leave</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Hours</th>
+                    <th style={{ padding: '0.75rem 0.8rem' }}>Rate</th>
+                    <th style={{ padding: '0.75rem 0.8rem', textAlign: 'right' }}>History</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthlySummary.staffSummaries.map((row) => (
+                    <tr key={row.employee._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '0.75rem 0.8rem', fontWeight: 600, color: '#0f172a' }}>
+                        {row.employee.firstName} {row.employee.lastName}
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 400 }}>{row.employee.employeeId || row.employee.email}</div>
+                      </td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#475569' }}>{row.employee.department}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#15803d', fontWeight: 600 }}>{row.presentDays}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#b45309' }}>{row.lateDays}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#c2410c' }}>{row.halfDays}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#b91c1c' }}>{row.absentDays}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#4338ca' }}>{row.leaveDays}</td>
+                      <td style={{ padding: '0.75rem 0.8rem', color: '#0f172a' }}>{row.totalWorkingHours}h</td>
+                      <td style={{ padding: '0.75rem 0.8rem', fontWeight: 700, color: '#0891b2' }}>{row.attendancePercentage}%</td>
+                      <td style={{ padding: '0.75rem 0.8rem', textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedEmployeeForHistory(row.employee);
+                            setIsHistoryOpen(true);
+                          }}
+                          style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.3rem 0.6rem', fontSize: '0.75rem', cursor: 'pointer', color: '#334155' }}
+                        >
+                          <History size={13} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} />
+                          History
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '3.5rem', color: '#94a3b8' }}>
+              <Clock size={36} style={{ margin: '0 auto 0.75rem auto', color: '#cbd5e1' }} />
+              <h3 style={{ margin: '0 0 0.25rem 0', color: '#475569', fontSize: '1rem' }}>No Monthly Summary Data</h3>
+              <p style={{ margin: 0, fontSize: '0.85rem' }}>No eligible staff or attendance records matched the selected month and filters.</p>
+            </div>
+          )
+        ) : loading ? (
           <div style={{ textAlign: 'center', padding: '3.5rem', color: '#64748b' }}>
             <RefreshCw className="animate-spin" size={26} style={{ margin: '0 auto 0.75rem auto', color: '#0891b2' }} />
             <p style={{ margin: 0, fontSize: '0.9rem' }}>Loading workforce attendance roster...</p>
@@ -830,6 +1077,20 @@ export default function HRAttendanceTab({ user }) {
         onClose={() => setIsHistoryOpen(false)}
         employee={selectedEmployeeForHistory}
         currentUser={user}
+      />
+
+      {/* 5. Mark Staff Attendance Modal */}
+      <MarkAttendanceModal
+        isOpen={isMarkOpen}
+        onClose={() => setIsMarkOpen(false)}
+        defaultDate={date}
+        employees={employeesList}
+        shifts={shiftsList}
+        onSuccess={() => {
+          fetchSummary();
+          if (viewMode === 'daily') fetchAttendance();
+          else fetchMonthlySummary();
+        }}
       />
     </div>
   );

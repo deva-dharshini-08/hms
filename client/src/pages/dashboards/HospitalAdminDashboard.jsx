@@ -28,6 +28,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { hospitalAdminService } from '../../services/hospitalAdmin.service';
 import HospitalBranchSettingsTab from './hospitalAdmin/HospitalBranchSettingsTab';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import HospitalDepartmentsTab from './hospitalAdmin/HospitalDepartmentsTab';
 import HospitalServicesChargesTab from './hospitalAdmin/HospitalServicesChargesTab';
 import HospitalStaffManagementTab from './hospitalAdmin/HospitalStaffManagementTab';
@@ -65,6 +66,7 @@ const VALID_TABS = [
   'reports',
   'notifications',
   'audit-logs',
+  'my-attendance',
   'profile',
   'settings',
 ];
@@ -451,6 +453,7 @@ export default function HospitalAdminDashboard() {
       {/* =================================================================== */}
       {/* 14. SETTINGS TAB */}
       {/* =================================================================== */}
+      {activeTab === 'my-attendance' && <StaffSelfAttendanceTab />}
       {activeTab === 'settings' && (
         <SettingsPage />
       )}

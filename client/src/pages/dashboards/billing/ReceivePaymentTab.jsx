@@ -42,6 +42,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { billingService } from '../../../services/billing.service';
+import { unwrapData } from '../../../utils/apiResponse';
 import './ReceivePaymentTab.css';
 
 export default function ReceivePaymentTab({ user, onNavigateTab }) {
@@ -139,7 +140,8 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
       };
 
       const res = await billingService.getPaymentsSummary(params);
-      const data = res.data?.data?.summary || res.data?.data || res.data?.summary || {};
+      const rawSum = unwrapData(res, {});
+      const data = rawSum?.summary || rawSum || {};
       setSummary({
         paymentsReceivedToday: data.paymentsReceivedToday || { amount: 0, count: 0, periodAmount: 0, periodCount: 0 },
         totalTransactionsToday: data.totalTransactionsToday || { amount: 0, count: 0, paymentsCount: 0, refundsCount: 0 },
@@ -168,7 +170,8 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
         sortBy: 'dueDate',
         order: 'asc',
       });
-      setOutstandingInvoices(res.data?.data?.invoices || []);
+      const outData = unwrapData(res, {});
+      setOutstandingInvoices(outData?.invoices || (Array.isArray(outData) ? outData : []));
     } catch (err) {
       console.error('Failed to load outstanding worklist:', err);
     } finally {
@@ -190,7 +193,7 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
         limit: 10,
       };
       const res = await billingService.getTransactions(params);
-      const data = res.data?.data || {};
+      const data = unwrapData(res, {});
       setTransactionsData({
         transactions: data.transactions || [],
         pagination: data.pagination || { total: 0, pages: 1, page: 1, limit: 10 },
@@ -254,7 +257,7 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
       (async () => {
         try {
           const res = await billingService.getInvoiceById(preselectedInvoiceId);
-          const inv = res.data?.data || null;
+          const inv = unwrapData(res, null);
           if (inv) {
             handleSelectInvoice(inv);
           }
@@ -282,7 +285,8 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
         limit: 10,
       };
       const res = await billingService.getInvoices(params);
-      setSearchResults(res.data?.data?.invoices || []);
+      const searchData = unwrapData(res, {});
+      setSearchResults(searchData?.invoices || []);
     } catch (err) {
       console.error('Error searching invoices:', err);
       setFeedback({ type: 'error', text: 'Error searching invoices database.' });
@@ -369,7 +373,7 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
       };
 
       const res = await billingService.collectPayment(selectedInvoice.id || selectedInvoice._id, payload);
-      const resData = res.data?.data || {};
+      const resData = unwrapData(res, {});
 
       const receipt = resData.receipt || resData.payment || {
         receiptNumber: resData.receiptNumber,
@@ -432,7 +436,8 @@ export default function ReceivePaymentTab({ user, onNavigateTab }) {
   const handleDownloadReceiptPdf = async (receiptId, invoiceId) => {
     try {
       const res = await billingService.downloadReceiptPdf(invoiceId, receiptId);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobPayload = res instanceof Blob ? res : (res?.data instanceof Blob ? res.data : res?.data || res);
+      const blob = new Blob([blobPayload], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

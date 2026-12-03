@@ -60,6 +60,17 @@ const env = {
 
   // CORS
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+  vercelOrigins: [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .filter(Boolean)
+    .map((host) => (host.startsWith('http') ? host : `https://${host}`)),
 
   // Super Admin Credentials from Environment
   superAdminEmail: (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase().trim(),

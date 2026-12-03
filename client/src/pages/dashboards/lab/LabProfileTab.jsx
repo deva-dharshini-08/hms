@@ -211,8 +211,8 @@ export default function LabProfileTab({ user: propUser }) {
     if (isRefresh) setRefreshing(true);
     try {
       const res = await labService.getProfile();
-      if (res.data?.success && res.data.data) {
-        const d = res.data.data;
+      const d = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && d) {
         setProfileData(d);
 
         // Populate Personal Fields
@@ -276,8 +276,9 @@ export default function LabProfileTab({ user: propUser }) {
     setActivityLoading(true);
     try {
       const res = await labService.getProfileActivity();
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setActivityLogs(res.data.data);
+      const actData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && Array.isArray(actData)) {
+        setActivityLogs(actData);
       }
     } catch (err) {
       console.warn('Could not retrieve activity logs:', err.message);

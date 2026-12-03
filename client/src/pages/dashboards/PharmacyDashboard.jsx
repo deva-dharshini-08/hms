@@ -29,6 +29,7 @@ import SuppliersReportsTab from './pharmacy/SuppliersReportsTab';
 // Auxiliary System Workflows
 import NotificationsTab from './pharmacy/NotificationsTab';
 import PharmacyProfileTab from './pharmacy/PharmacyProfileTab';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 
 export default function PharmacyDashboard() {
   const { user } = useAuth();
@@ -185,6 +186,8 @@ export default function PharmacyDashboard() {
             return <NotificationsTab onNavigateTab={handleNavigateTab} />;
           case 'profile':
             return <PharmacyProfileTab />;
+          case 'my-attendance':
+            return <StaffSelfAttendanceTab />;
 
           default:
             return (

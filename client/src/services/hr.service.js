@@ -25,6 +25,7 @@ export const hrService = {
 
   // 3. Attendance Management
   getAttendanceSummary: (params) => api.get('/hr/attendance/summary', { params }),
+  getMonthlyAttendanceSummary: (params) => api.get('/hr/attendance/monthly-summary', { params }),
   getAttendance: (params) => api.get('/hr/attendance', { params }),
   getAttendanceAnalytics: (params) => api.get('/hr/attendance/analytics', { params }),
   exportAttendance: (params) => api.get('/hr/attendance/export', { params, responseType: 'blob' }),

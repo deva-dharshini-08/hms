@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/useAuth';
 import { doctorService } from '../../../services/doctor.service';
+import { unwrapData } from '../../../utils/apiResponse';
 import './DoctorLeaveTab.css';
 
 const toDateInputString = (d) => {
@@ -122,8 +123,9 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
         doctorService.getLeaveSummary(),
         doctorService.getLeaveTypes(),
       ]);
-      setSummaryData(sumRes.data?.data || null);
-      setConfiguredTypes(typesRes.data?.data?.leaveTypes || []);
+      setSummaryData(unwrapData(sumRes, null));
+      const typesData = unwrapData(typesRes, {});
+      setConfiguredTypes(typesData?.leaveTypes || (Array.isArray(typesData) ? typesData : []));
     } catch (err) {
       console.error('Failed to load leave summary/types:', err);
     }
@@ -146,7 +148,7 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
       if (endDateFilter) params.endDate = endDateFilter;
 
       const res = await doctorService.getLeaves(params);
-      const resData = res.data?.data || {};
+      const resData = unwrapData(res, {});
       setLeaves(resData.leaves || []);
       setTotalCount(resData.pagination?.total || 0);
     } catch (err) {
@@ -194,7 +196,8 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
           endDate: formData.endDate,
         });
         if (active) {
-          setDetectedConflicts(res.data?.data?.appointments || []);
+          const cData = unwrapData(res, {});
+          setDetectedConflicts(cData?.appointments || (Array.isArray(cData) ? cData : []));
         }
       } catch (err) {
         console.error('Failed to pre-check leave conflicts:', err);
@@ -250,8 +253,9 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
     // Optionally fetch freshest details
     try {
       const res = await doctorService.getLeaveById(leave._id || leave.leaveId);
-      if (res.data?.data) {
-        setSelectedLeave(res.data.data);
+      const leaveDetail = unwrapData(res, null);
+      if (leaveDetail) {
+        setSelectedLeave(leaveDetail);
       }
     } catch (e) {
       console.warn('Could not refresh leave details:', e);

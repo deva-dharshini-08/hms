@@ -210,12 +210,16 @@ export default function ImagingBillingReportsTab({ onNavigateTab }) {
       radiologyService.getBillingAnalytics({ branch: branchFilter !== 'all' ? branchFilter : undefined }),
     ])
       .then(([invRes, sumRes, studiesRes, svcRes, anaRes]) => {
-        const invList = invRes.data?.data || [];
-        const pag = invRes.data?.pagination || { total: invList.length, page: 1, limit: 15, pages: 1 };
-        const sumData = sumRes.data?.data || sumRes.data?.summary || {};
-        const stList = Array.isArray(studiesRes.data) ? studiesRes.data : (studiesRes.data?.data || studiesRes.data?.studies || []);
-        const svcs = svcRes.data?.data || [];
-        const ana = anaRes.data?.data || null;
+        const invRaw = invRes?.data?.data || invRes?.data;
+        const invList = Array.isArray(invRaw) ? invRaw : (invRaw?.invoices || []);
+        const pag = invRes?.pagination || invRes?.data?.pagination || invRaw?.pagination || { total: invList.length, page: 1, limit: 15, pages: 1 };
+        const sumRaw = sumRes?.data?.data || sumRes?.data || {};
+        const sumData = sumRaw?.summary || sumRaw || {};
+        const stRaw = studiesRes?.data?.data || studiesRes?.data;
+        const stList = Array.isArray(stRaw) ? stRaw : (stRaw?.studies || []);
+        const svcRaw = svcRes?.data?.data || svcRes?.data;
+        const svcs = Array.isArray(svcRaw) ? svcRaw : (svcRaw?.services || []);
+        const ana = anaRes?.data?.data || anaRes?.data || null;
 
         setInvoices(invList);
         setPagination(pag);
@@ -509,7 +513,7 @@ export default function ImagingBillingReportsTab({ onNavigateTab }) {
   const handleOpenPrintInvoice = async (inv) => {
     try {
       const res = await radiologyService.getBillingInvoicePrint(inv._id || inv.id);
-      setPrintInvoiceData(res.data?.data);
+      setPrintInvoiceData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Error fetching print invoice:', err);
       alert('Failed to load printable invoice.');
@@ -524,7 +528,7 @@ export default function ImagingBillingReportsTab({ onNavigateTab }) {
         return;
       }
       const res = await radiologyService.getBillingReceiptPrint(inv._id || inv.id, rId);
-      setPrintReceiptData(res.data?.data);
+      setPrintReceiptData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Error fetching print receipt:', err);
       alert('Failed to load printable receipt.');

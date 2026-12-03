@@ -68,15 +68,15 @@ export default function StaffProfileModal({ staffId, isOpen, onClose, onUpdated 
     setSaveSuccessMsg('');
     try {
       const res = await otService.getStaffProfileDetails(staffId);
-      if (res?.data?.success) {
-        const p = res.data.data;
+      const p = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && p) {
         setProfile(p);
         setEligibleRoles(p.staff?.otQualifications?.eligibleRoles || p.staff?.eligibleRoles || []);
         setTrainingStatus(p.staff?.otQualifications?.trainingStatus || 'certified');
         setSpecializedSkills((p.staff?.otQualifications?.specializedSkills || []).join(', '));
         setApprovedSpecialties((p.staff?.otQualifications?.approvedSpecialties || []).join(', '));
       } else {
-        setError(res?.data?.message || 'Failed to load staff profile');
+        setError(res?.message || res?.data?.message || 'Failed to load staff profile');
       }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Error fetching staff profile');

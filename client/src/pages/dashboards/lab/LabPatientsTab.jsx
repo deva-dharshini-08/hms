@@ -49,6 +49,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { labService } from '../../../services/lab.service';
+import { triggerBlobDownload } from '../../../utils/apiResponse';
 import './LabPatientsTab.css';
 
 function calculateAge(dob) {
@@ -193,7 +194,7 @@ export default function LabPatientsTab({ onNavigateTab }) {
       setDossierLoading(true);
       setActiveTab('overview');
       const res = await labService.getPatientDetails(patientId);
-      setPatientDossier(res.data?.data || null);
+      setPatientDossier(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Failed to load patient dossier:', err);
       setFeedback({
@@ -382,15 +383,7 @@ export default function LabPatientsTab({ onNavigateTab }) {
   const handleDownloadReportPdf = async (reportId, filename) => {
     try {
       const res = await labService.downloadReportPdf(reportId);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${filename || 'LabReport'}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      triggerBlobDownload(res, `${filename || 'LabReport'}.pdf`, 'application/pdf');
       setFeedback({ type: 'success', message: 'Official diagnostic PDF report downloaded.' });
     } catch (err) {
       setFeedback({

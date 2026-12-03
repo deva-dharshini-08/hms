@@ -28,6 +28,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { unwrapData } from '../../../utils/apiResponse';
 import LeaveApplicationModal from './components/LeaveApplicationModal';
 import LeaveDetailsModal from './components/LeaveDetailsModal';
 import LeaveRejectModal from './components/LeaveRejectModal';
@@ -93,7 +94,7 @@ export default function HRLeaveRequestsTab({ user }) {
         startDate: startDateFilter || undefined,
         endDate: endDateFilter || undefined,
       });
-      setSummary(res?.data?.data || {});
+      setSummary(unwrapData(res, {}));
     } catch (err) {
       console.warn('Failed to load leave summary metrics:', err);
     }
@@ -113,7 +114,7 @@ export default function HRLeaveRequestsTab({ user }) {
         page,
         limit: 20,
       });
-      const data = res?.data?.data || {};
+      const data = unwrapData(res, {});
       setLeaves(data.leaves || []);
       setPagination(data.pagination || { total: 0, totalPages: 1, limit: 20 });
     } catch (err) {
@@ -129,7 +130,8 @@ export default function HRLeaveRequestsTab({ user }) {
       const res = await hrService.getLeaveBalances({
         department: departmentFilter,
       });
-      setBalancesList(res?.data?.data || []);
+      const balances = unwrapData(res, []);
+      setBalancesList(Array.isArray(balances) ? balances : []);
     } catch (err) {
       console.warn('Failed to load employee leave balances:', err);
     }
@@ -143,8 +145,10 @@ export default function HRLeaveRequestsTab({ user }) {
           hrService.getEmployees({ limit: 200, status: 'active' }),
           hrService.getDepartments ? hrService.getDepartments() : Promise.resolve({ data: { data: [] } }),
         ]);
-        setEmployees(empRes?.data?.data?.employees || []);
-        setDepartments(deptRes?.data?.data || []);
+        const empData = unwrapData(empRes, {});
+        const deptData = unwrapData(deptRes, []);
+        setEmployees(Array.isArray(empData) ? empData : (empData?.employees || []));
+        setDepartments(Array.isArray(deptData) ? deptData : (deptData?.departments || []));
       } catch (err) {
         console.warn('Failed to load employee reference data:', err);
       }

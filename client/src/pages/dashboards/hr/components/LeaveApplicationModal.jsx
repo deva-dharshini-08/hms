@@ -95,7 +95,7 @@ export default function LeaveApplicationModal({
         const res = isHrAdmin
           ? await hrService.getEmployeeLeaveBalance(selectedEmployeeId)
           : await hrService.getMyLeaveBalance();
-        const data = res?.data?.data || {};
+        const data = res?.data?.data || res?.data || {};
         setBalance(data.balances || null);
       } catch (err) {
         console.warn('Failed to load employee leave balance:', err);

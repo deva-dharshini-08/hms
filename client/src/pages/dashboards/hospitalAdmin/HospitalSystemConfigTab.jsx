@@ -185,7 +185,7 @@ export default function HospitalSystemConfigTab({ onConfigChange }) {
       };
 
       const res = await hospitalAdminService.updateSystemConfig(payload);
-      const updated = res?.data?.data || payload;
+      const updated = res?.data?.data || res?.data || payload;
 
       const normalized = {
         appointmentBufferMinutes:

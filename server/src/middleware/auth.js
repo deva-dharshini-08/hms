@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Role = require('../models/Role');
 const ApiError = require('../utils/ApiError');
+const env = require('../config/env');
 
 /**
  * Protect routes - require valid JWT
@@ -31,8 +32,11 @@ const protect = async (req, res, next) => {
       return next(new ApiError(401, 'Authentication required. Please log in.'));
     }
 
-    // Verify token
-    const secret = process.env.JWT_SECRET || 'fallback_jwt_secret_dev_mode_only_change_in_prod';
+    // Verify token using validated environment secret
+    const secret = env.jwtSecret;
+    if (!secret) {
+      return next(new ApiError(500, 'Authentication service is misconfigured.'));
+    }
     const decoded = jwt.verify(token, secret);
 
     // Handle Super Admin token from environment
@@ -136,7 +140,8 @@ const optionalProtect = async (req, res, next) => {
 
     if (!token) return next();
 
-    const secret = process.env.JWT_SECRET || 'fallback_jwt_secret_dev_mode_only_change_in_prod';
+    const secret = env.jwtSecret;
+    if (!secret) return next();
     const decoded = jwt.verify(token, secret);
 
     if (decoded.id === 'super_admin_system') {

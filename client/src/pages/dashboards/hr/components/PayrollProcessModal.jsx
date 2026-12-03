@@ -49,7 +49,7 @@ export default function PayrollProcessModal({
     setErrorMsg('');
     try {
       const res = await hrService.previewPayrollRun({ period, department });
-      setPreviewData(res?.data?.data || null);
+      setPreviewData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Failed to preview payroll:', err);
       setErrorMsg(err?.response?.data?.message || 'Failed to generate payroll preview.');

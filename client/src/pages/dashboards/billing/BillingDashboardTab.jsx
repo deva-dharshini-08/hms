@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { billingService } from '../../../services/billing.service';
+import { unwrapData, isApiSuccess } from '../../../utils/apiResponse';
 import './BillingDashboardTab.css';
 
 export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
@@ -99,8 +100,9 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
       }
 
       const res = await billingService.getDashboard(params);
-      if (res.data?.success && res.data?.data) {
-        setDashboardData(res.data.data);
+      const dashPayload = unwrapData(res, null);
+      if (isApiSuccess(res) && dashPayload) {
+        setDashboardData(dashPayload);
       }
     } catch (err) {
       console.error('Error fetching billing dashboard metrics:', err);
@@ -130,8 +132,9 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
       }
 
       const res = await billingService.getInvoices(params);
-      if (res.data?.success && res.data?.data) {
-        setInvoicesData(res.data.data);
+      const invPayload = unwrapData(res, null);
+      if (isApiSuccess(res) && invPayload) {
+        setInvoicesData(invPayload);
       }
     } catch (err) {
       console.error('Error fetching invoices:', err);
@@ -184,11 +187,12 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
         notes: paymentModal.notes,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
+        const payData = unwrapData(res, {});
         setPaymentModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
-          text: `Payment of ${dashboardData?.metadata?.currencySymbol || '$'}${paymentModal.amount} collected! Receipt #${res.data?.data?.receiptNumber || 'RCPT'} generated.`,
+          text: `Payment of ${dashboardData?.metadata?.currencySymbol || '$'}${paymentModal.amount} collected! Receipt #${payData?.receiptNumber || 'RCPT'} generated.`,
         });
         fetchDashboardMetrics(true);
         fetchInvoices();
@@ -226,7 +230,7 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
         paymentMethod: refundModal.method,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setRefundModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
@@ -249,8 +253,8 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
     setDetailModal({ open: true, invoice: null, loading: true });
     try {
       const res = await billingService.getInvoiceById(invoiceId);
-      if (res.data?.success) {
-        setDetailModal({ open: true, invoice: res.data.data, loading: false });
+      if (isApiSuccess(res)) {
+        setDetailModal({ open: true, invoice: unwrapData(res, null), loading: false });
       }
     } catch (err) {
       console.error('Invoice details error:', err);
@@ -262,7 +266,7 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
   const handleSendReminder = async (invoiceId, invNumber) => {
     try {
       const res = await billingService.sendPaymentReminder(invoiceId, { channel: 'SMS' });
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setFeedback({
           type: 'success',
           text: `SMS Payment reminder dispatched to patient for Invoice ${invNumber}!`,
@@ -283,8 +287,9 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
     }
     try {
       const res = await billingService.searchPatientForBilling({ query: q.trim() });
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setCreateModal((p) => ({ ...p, patientResults: res.data.data }));
+      const patList = unwrapData(res, []);
+      if (isApiSuccess(res) && Array.isArray(patList)) {
+        setCreateModal((p) => ({ ...p, patientResults: patList }));
       }
     } catch (err) {
       console.error('Patient search error:', err);
@@ -360,7 +365,8 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
         notes: createModal.notes,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
+        const createdPayload = unwrapData(res, {});
         setCreateModal((p) => ({
           ...p,
           open: false,
@@ -371,7 +377,7 @@ export default function BillingDashboardTab({ user: _user, onNavigateTab }) {
         }));
         setFeedback({
           type: 'success',
-          text: `Invoice #${res.data?.data?.invoice?.invoiceNumber} generated successfully!`,
+          text: `Invoice #${createdPayload?.invoice?.invoiceNumber} generated successfully!`,
         });
         fetchDashboardMetrics(true);
         fetchInvoices();

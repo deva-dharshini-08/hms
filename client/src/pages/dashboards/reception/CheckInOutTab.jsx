@@ -150,7 +150,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
     try {
       const dateParam = dateFilterMode === 'custom' ? customDate : dateFilterMode;
       const res = await receptionService.getCheckInOutSummary({ date: dateParam });
-      setSummary(res.data?.data || DEFAULT_SUMMARY);
+      setSummary(res?.data?.data || res?.data || DEFAULT_SUMMARY);
     } catch (err) {
       console.error('Failed to fetch check-in / check-out summary:', err);
     } finally {
@@ -177,7 +177,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
       };
 
       const res = await receptionService.getCheckInOutRecords(params);
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setRecords(data.records || []);
       setPagination(data.pagination || { total: 0, page: 1, limit: 15, pages: 1 });
     } catch (err) {
@@ -204,7 +204,8 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
     setLoadingHistory(true);
     try {
       const res = await receptionService.getCheckInOutHistory({ page: 1, limit: 25 });
-      setHistoryLogs(res.data?.data?.logs || []);
+      const hData = res?.data?.data || res?.data || {};
+      setHistoryLogs(hData?.logs || (Array.isArray(hData) ? hData : []));
     } catch (err) {
       console.error('Failed to load check-in history:', err);
     } finally {
@@ -220,8 +221,10 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
           receptionService.getDoctors(),
           receptionService.getDepartments(),
         ]);
-        const docList = Array.isArray(docsRes.data?.data) ? docsRes.data.data : docsRes.data?.data?.doctors || [];
-        const deptList = Array.isArray(deptsRes.data?.data) ? deptsRes.data.data : deptsRes.data?.data?.departments || [];
+        const docsRaw = docsRes?.data?.data || docsRes?.data;
+        const deptsRaw = deptsRes?.data?.data || deptsRes?.data;
+        const docList = Array.isArray(docsRaw) ? docsRaw : docsRaw?.doctors || [];
+        const deptList = Array.isArray(deptsRaw) ? deptsRaw : deptsRaw?.departments || [];
         setDoctors(docList);
         setDepartments(deptList);
       } catch (err) {
@@ -252,7 +255,8 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
     setFeedback(null);
     try {
       const res = await receptionService.searchPatientForCheckIn({ q: patientSearchInput.trim() });
-      const pts = res.data?.data?.patients || [];
+      const ptData = res?.data?.data || res?.data || {};
+      const pts = ptData?.patients || (Array.isArray(ptData) ? ptData : []);
       setPatientSearchResults(pts);
       if (pts.length === 1) {
         setSelectedPatient(pts[0]);
@@ -276,7 +280,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
     setFeedback(null);
     try {
       const res = await receptionService.processCheckIn({ appointmentId, priority: 'Normal' });
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setActiveTokenSlip(data.slip || null);
       setFeedback({
         type: 'success',
@@ -286,7 +290,8 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
       // Refresh workstation patient info
       if (selectedPatient) {
         const refreshPt = await receptionService.searchPatientForCheckIn({ q: selectedPatient.patientId });
-        const refreshedList = refreshPt.data?.data?.patients || [];
+        const refData = refreshPt?.data?.data || refreshPt?.data || {};
+        const refreshedList = refData?.patients || (Array.isArray(refData) ? refData : []);
         if (refreshedList.length > 0) setSelectedPatient(refreshedList[0]);
       }
       fetchSummary();
@@ -335,7 +340,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
         consultationFee: Number(walkInFormData.consultationFee) || 50,
       });
 
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setShowWalkInModal(false);
       setActiveTokenSlip(data.slip || null);
       setFeedback({
@@ -345,7 +350,8 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
 
       // Refresh patient
       const refreshPt = await receptionService.searchPatientForCheckIn({ q: selectedPatient.patientId });
-      const refreshedList = refreshPt.data?.data?.patients || [];
+      const refData = refreshPt?.data?.data || refreshPt?.data || {};
+      const refreshedList = refData?.patients || (Array.isArray(refData) ? refData : []);
       if (refreshedList.length > 0) setSelectedPatient(refreshedList[0]);
 
       fetchSummary();
@@ -393,7 +399,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
         priority: emergencyFormData.priority,
       });
 
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setShowEmergencyModal(false);
       setActiveTokenSlip(data.slip || null);
       setFeedback({
@@ -415,7 +421,7 @@ export default function CheckInOutTab({ onNavigateTab, onSelectPatient, _onOpenB
     setActionLoadingId(record.id);
     try {
       const valRes = await receptionService.validateCheckOutEligibility(record.id);
-      const valData = valRes.data?.data || {};
+      const valData = valRes?.data?.data || valRes?.data || {};
       setCheckoutModalData({
         record,
         validation: valData,

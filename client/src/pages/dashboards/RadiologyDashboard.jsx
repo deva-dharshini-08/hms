@@ -26,6 +26,7 @@ import { useAuth } from '../../context/useAuth';
 
 // Canonical 7 Radiology Sub-Module Tabs
 import RadiologyOverviewTab from './radiology/RadiologyOverviewTab';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import ImagingRequestsTab from './radiology/ImagingRequestsTab';
 import SchedulingTab from './radiology/SchedulingTab';
 import StudyTrackingTab from './radiology/StudyTrackingTab';
@@ -169,6 +170,8 @@ export default function RadiologyDashboard() {
               />
             );
 
+          case 'my-attendance':
+            return <StaffSelfAttendanceTab />;
           case 'settings':
             return (
               <RadiologySettingsTab

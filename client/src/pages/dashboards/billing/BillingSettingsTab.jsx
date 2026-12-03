@@ -48,6 +48,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import billingService from '../../../services/billing.service';
+import { unwrapData, isApiSuccess } from '../../../utils/apiResponse';
 import './BillingSettingsTab.css';
 
 const CATEGORIES = [
@@ -116,8 +117,9 @@ export default function BillingSettingsTab({ user: _userProp, onNavigateTab }) {
     if (!isSilent) setLoading(true);
     try {
       const res = await billingService.getBillingSettings();
-      if (res.data?.success && res.data?.data) {
-        const { preferences, hospitalConfig: hConfig, securityContext: sCtx, permissions: perms } = res.data.data;
+      const sData = unwrapData(res, null);
+      if (isApiSuccess(res) && sData) {
+        const { preferences, hospitalConfig: hConfig, securityContext: sCtx, permissions: perms } = sData;
         const mapped = {
           general: preferences.general || {},
           invoices: preferences.invoices || preferences.invoice || {},
@@ -189,7 +191,7 @@ export default function BillingSettingsTab({ user: _userProp, onNavigateTab }) {
     setFeedback(null);
     try {
       const res = await billingService.updateBillingSettings({ preferences: settings });
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setOriginalSettings(JSON.parse(JSON.stringify(settings)));
         setFeedback({
           type: 'success',
@@ -215,8 +217,9 @@ export default function BillingSettingsTab({ user: _userProp, onNavigateTab }) {
     setFeedback(null);
     try {
       const res = await billingService.resetBillingSettings();
-      if (res.data?.success && res.data?.data) {
-        const { preferences } = res.data.data;
+      const resetData = unwrapData(res, null);
+      if (isApiSuccess(res) && resetData) {
+        const { preferences } = resetData;
         const mapped = {
           general: preferences.general || {},
           invoices: preferences.invoices || preferences.invoice || {},
@@ -273,7 +276,7 @@ export default function BillingSettingsTab({ user: _userProp, onNavigateTab }) {
     setPwSaving(true);
     try {
       const res = await billingService.changeBillingPassword(passwordForm);
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setShowPasswordModal(false);
         setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
         setFeedback({

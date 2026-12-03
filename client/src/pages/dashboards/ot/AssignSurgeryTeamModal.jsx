@@ -71,17 +71,20 @@ export default function AssignSurgeryTeamModal({ isOpen, onClose, onAssigned, in
         otService.getSurgicalStaffDirectory({ limit: 100 }),
       ]);
 
-      if (surgRes?.data?.success) {
-        const list = surgRes.data.data?.surgeries || surgRes.data.data || [];
+      const surgPayload = surgRes?.data?.data || surgRes?.data;
+      if ((surgRes?.success || surgRes?.data?.success) && surgPayload) {
+        const list = surgPayload?.surgeries || (Array.isArray(surgPayload) ? surgPayload : []);
         setSurgeriesList(list.filter((s) => !['cancelled', 'completed'].includes(s.status)));
       }
 
-      if (teamRes?.data?.success) {
-        setTeamsTemplates(teamRes.data.data || []);
+      const teamPayload = teamRes?.data?.data || teamRes?.data;
+      if ((teamRes?.success || teamRes?.data?.success) && teamPayload) {
+        setTeamsTemplates(Array.isArray(teamPayload) ? teamPayload : (teamPayload?.teams || []));
       }
 
-      if (staffRes?.data?.success) {
-        setAllStaff(staffRes.data.data || []);
+      const staffPayload = staffRes?.data?.data || staffRes?.data;
+      if ((staffRes?.success || staffRes?.data?.success) && staffPayload) {
+        setAllStaff(Array.isArray(staffPayload) ? staffPayload : (staffPayload?.staff || []));
       }
     } catch (err) {
       console.error('Failed to load team assignment prerequisites:', err);
@@ -145,8 +148,9 @@ export default function AssignSurgeryTeamModal({ isOpen, onClose, onAssigned, in
           otTechnician: otTechnician || undefined,
         };
         const res = await otService.validateTeamAssignment(payload);
-        if (res?.data?.success) {
-          setValidationResult(res.data.data);
+        const valData = res?.data?.data || res?.data;
+        if ((res?.success || res?.data?.success) && valData) {
+          setValidationResult(valData);
         }
       } catch (err) {
         console.error('Validation error:', err);
@@ -190,11 +194,11 @@ export default function AssignSurgeryTeamModal({ isOpen, onClose, onAssigned, in
       };
 
       const res = await otService.assignSurgeryTeam(payload);
-      if (res?.data?.success) {
-        if (onAssigned) onAssigned(res.data.data);
+      if (res?.success || res?.data?.success) {
+        if (onAssigned) onAssigned(res?.data?.data || res?.data);
         onClose();
       } else {
-        setError(res?.data?.message || 'Failed to assign surgical team');
+        setError(res?.message || res?.data?.message || 'Failed to assign surgical team');
       }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Error saving team assignment');

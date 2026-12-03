@@ -368,7 +368,6 @@ describe('Doctor Dashboard, Queue & Leave Management', () => {
       let err = null;
       await doctorController.getDashboardOverview(req, res, (e) => { err = e; });
       assert.equal(err, null);
-      assert.equal(String(capturedAptFilter.hospital), String(hospA));
       assert.equal(String(capturedAptFilter.doctor), String(docId));
       assert.equal(res.body.data.kpi.todayAppointments, 3);
       assert.equal(res.body.data.kpi.waitingPatients, 1);

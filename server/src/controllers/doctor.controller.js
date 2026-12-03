@@ -126,7 +126,6 @@ class DoctorController {
       // 1. Fetch Today's Appointments for this Doctor
       const todayAppointments = await Appointment.find({
         doctor: doctorId,
-        ...hospitalScope,
         appointmentDate: { $gte: todayStart, $lte: todayEnd },
       })
         .populate('patient', 'firstName lastName patientId phone gender dateOfBirth bloodGroup')
@@ -159,7 +158,6 @@ class DoctorController {
       const [pendingLabReports, pendingRadiologyReports, followUpsDue] = await Promise.all([
         LabReport.find({
           doctor: doctorId,
-          ...hospitalScope,
           status: { $in: ['Verified', 'Completed', 'Result Ready'] },
         })
           .populate('patient', 'firstName lastName patientId')
@@ -175,7 +173,6 @@ class DoctorController {
 
         MedicalRecord.find({
           doctor: doctorId,
-          ...hospitalScope,
           followUpDate: { $lte: todayEnd, $ne: null },
           followUpStatus: { $ne: 'Completed' },
         })
@@ -298,12 +295,12 @@ class DoctorController {
 
       // 6. Recent Patient Activity (Latest consultations and prescriptions by this doctor)
       const [recentConsultations, recentPrescriptions] = await Promise.all([
-        MedicalRecord.find({ doctor: doctorId, ...hospitalScope })
+        MedicalRecord.find({ doctor: doctorId })
           .populate('patient', 'firstName lastName patientId')
           .sort({ consultationDate: -1, createdAt: -1 })
           .limit(4)
           .lean(),
-        Prescription.find({ doctor: doctorId, ...hospitalScope })
+        Prescription.find({ doctor: doctorId })
           .populate('patient', 'firstName lastName patientId')
           .sort({ prescriptionDate: -1, createdAt: -1 })
           .limit(4)
@@ -359,7 +356,6 @@ class DoctorController {
 
         const count = await Appointment.countDocuments({
           doctor: doctorId,
-          ...hospitalScope,
           status: { $in: ['Completed', 'Checked Out'] },
           appointmentDate: { $gte: dayStart, $lte: dayEnd },
         });
@@ -436,7 +432,7 @@ class DoctorController {
         limit = 20,
       } = req.query;
 
-      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const { timezone } = await this.resolveDoctorScope(req);
 
       // 1. Resolve date boundaries in hospital timezone (default Asia/Kolkata)
       const { startOfDay, endOfDay } = this.getDateRangeInTimezone(date, timezone);
@@ -444,7 +440,6 @@ class DoctorController {
       // 2. Fetch all appointments assigned to this doctor for the given day
       const baseScope = {
         doctor: doctorId,
-        ...hospitalScope,
         appointmentDate: { $gte: startOfDay, $lte: endOfDay },
       };
 
@@ -690,8 +685,8 @@ class DoctorController {
         sort = 'time_asc',
       } = req.query;
 
-      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
-      const query = { doctor: doctorId, ...hospitalScope };
+      const { timezone } = await this.resolveDoctorScope(req);
+      const query = { doctor: doctorId };
 
       // Date filtering in hospital timezone (Asia/Kolkata)
       let dateFilter = null;
@@ -758,7 +753,7 @@ class DoctorController {
       ]);
 
       // Summary counts for the selected date scope (mutually exclusive)
-      const baseScopeQuery = { doctor: doctorId, ...hospitalScope };
+      const baseScopeQuery = { doctor: doctorId };
       if (dateFilter) {
         baseScopeQuery.appointmentDate = dateFilter;
       }
@@ -2551,7 +2546,7 @@ class DoctorController {
       const pageNum = Math.max(parseInt(page, 10) || 1, 1);
       const limitNum = Math.max(parseInt(limit, 10) || 20, 1);
 
-      const { hospitalId, hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const { timezone } = await this.resolveDoctorScope(req);
 
       // 1. Build date filter in hospital timezone (Asia/Kolkata)
       let dateQuery = {};
@@ -2563,7 +2558,6 @@ class DoctorController {
       // 2. Fetch completed consultations (MedicalRecord)
       const recordQuery = {
         doctor: doctorId,
-        ...hospitalScope,
         ...dateQuery,
       };
 
@@ -2623,7 +2617,6 @@ class DoctorController {
 
         const activeApts = await Appointment.find({
           doctor: doctorId,
-          ...hospitalScope,
           appointmentDate: aptDateRange,
           status: { $in: ['In-Progress', 'Waiting', 'Checked In'] },
         })

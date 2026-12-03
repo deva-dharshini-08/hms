@@ -32,16 +32,26 @@ router.post('/employees/:id/documents', hrAdmin, hrController.uploadEmployeeDocu
 router.put('/employees/:id/documents/:docId/verify', hrAdmin, hrController.verifyEmployeeDocument.bind(hrController));
 router.delete('/employees/:id/documents/:docId', hrAdmin, hrController.deleteEmployeeDocument.bind(hrController));
 
+const { isAttendanceEligibleUser } = require('../utils/attendanceEligibility');
+
 // 3. Attendance Management
 const nonPatientStaff = (req, res, next) => {
-  const roleName = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
-  if (roleName === 'PATIENT') {
-    return res.status(403).json({ success: false, message: 'Access denied: Patient accounts cannot access staff attendance.' });
+  if (!isAttendanceEligibleUser(req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: Account is not eligible for staff attendance.' });
   }
   return next();
 };
 
 // A. Self-service Attendance Actions (Any eligible non-patient user for self; HR/Admin for anyone)
+router.get('/attendance/face/status', nonPatientStaff, hrController.getFaceAttendanceStatus.bind(hrController));
+router.post('/attendance/face/challenge', nonPatientStaff, hrController.createFaceChallenge.bind(hrController));
+router.post('/attendance/face/enroll', nonPatientStaff, hrController.enrollFaceTemplate.bind(hrController));
+router.delete('/attendance/face/enroll', nonPatientStaff, hrController.deleteFaceTemplate.bind(hrController));
+router.delete('/attendance/face/employee/:employeeId', hrAdmin, hrController.deleteFaceTemplate.bind(hrController));
+router.post('/attendance/face/exception-request', nonPatientStaff, hrController.requestNonBiometricException.bind(hrController));
+router.post('/attendance/face/exception/:employeeId/review', hrAdmin, hrController.reviewNonBiometricException.bind(hrController));
+router.post('/attendance/face/check-in', nonPatientStaff, (req, res, next) => hrController.faceCheckInOut(req, res, next, 'check_in'));
+router.post('/attendance/face/check-out', nonPatientStaff, (req, res, next) => hrController.faceCheckInOut(req, res, next, 'check_out'));
 router.post('/attendance/check-in', nonPatientStaff, hrController.checkInAttendance.bind(hrController));
 router.post('/attendance/check-out', nonPatientStaff, hrController.checkOutAttendance.bind(hrController));
 router.post('/attendance/qr/scan', nonPatientStaff, hrController.scanAttendanceQr.bind(hrController));

@@ -32,6 +32,8 @@ const Leave = require('../models/Leave');
 const LeaveBalance = require('../models/LeaveBalance');
 const Attendance = require('../models/Attendance');
 const AttendanceQrToken = require('../models/AttendanceQrToken');
+const FaceTemplate = require('../models/FaceTemplate');
+const FaceChallenge = require('../models/FaceChallenge');
 const Shift = require('../models/Shift');
 const Roster = require('../models/Roster');
 const ShiftAssignment = require('../models/ShiftAssignment');
@@ -53,6 +55,17 @@ const {
   calculateEmployeePayrollBreakdown,
   maskBankAccount,
 } = require('../utils/payrollHelpers');
+const {
+  isAttendanceEligibleUser,
+  isPayrollEligibleUser,
+} = require('../utils/attendanceEligibility');
+const {
+  CURRENT_FACE_MODEL_VERSION,
+  encryptFaceDescriptor,
+  validateLivenessPayload,
+  assertCompatibleModelVersion,
+  verifyFaceMatch,
+} = require('../utils/faceRecognitionHelper');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const hrReportService = require('../services/hrReport.service');
@@ -2139,7 +2152,7 @@ class HRController {
 
       // 1. Total Active Eligible Employees
       const empFilter = {
-        roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
+        roleName: { $nin: ['PATIENT'] },
         isActive: true,
         status: 'active',
       };
@@ -2682,6 +2695,451 @@ class HRController {
         return next(new ApiError(400, 'Duplicate check-in: Employee is already checked in for today.'));
       }
       logger.error('HR checkInAttendance error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/face/challenge
+   * Issue a short-lived (60s), single-use cryptographic challenge bound to employee, hospital & action.
+   */
+  async createFaceChallenge(req, res, next) {
+    try {
+      if (!isAttendanceEligibleUser(req.user)) {
+        throw new ApiError(403, 'Access denied: Account is not eligible for staff attendance.');
+      }
+      const { action } = req.body || {};
+      if (!['enroll', 'check_in', 'check_out'].includes(action)) {
+        throw new ApiError(400, "Invalid challenge action. Must be 'enroll', 'check_in', or 'check_out'.");
+      }
+
+      const emp = await User.findById(req.user._id).select('hospital hospitalId isActive status roleName').lean();
+      if (!emp || !isAttendanceEligibleUser(emp)) {
+        throw new ApiError(404, 'Active eligible staff account not found.');
+      }
+      const hospitalId = emp.hospital || emp.hospitalId || req.user?.hospital || req.user?.hospitalId;
+      if (!hospitalId) {
+        throw new ApiError(400, 'Hospital association is required for biometric verification.');
+      }
+
+      const nonce = generateQrNonce();
+      const expiresAt = new Date(Date.now() + 60 * 1000);
+      await FaceChallenge.create({
+        nonce,
+        employee: emp._id,
+        hospital: hospitalId,
+        action,
+        promptType: 'blink_or_head_turn',
+        expiresAt,
+      });
+
+      return ApiResponse.success(res, 'Face verification challenge issued', {
+        challengeNonce: nonce,
+        action,
+        expiresAt,
+        expiresInSeconds: 60,
+      });
+    } catch (err) {
+      logger.error('HR createFaceChallenge error:', err);
+      return next(err);
+    }
+  }
+
+  async _consumeFaceChallenge({ nonce, employeeId, hospitalId, action }) {
+    if (!nonce || typeof nonce !== 'string' || !nonce.trim()) {
+      throw new ApiError(400, 'A valid server-issued face verification challenge is required.');
+    }
+    const consumed = await FaceChallenge.findOneAndUpdate(
+      {
+        nonce: nonce.trim(),
+        employee: employeeId,
+        hospital: hospitalId,
+        action,
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      {
+        $set: { usedAt: new Date() },
+      },
+      { new: true }
+    );
+    if (!consumed) {
+      throw new ApiError(409, 'Face verification challenge is invalid, expired, or already used. Please request a fresh challenge.');
+    }
+    return consumed;
+  }
+
+  /**
+   * GET /api/v1/hr/attendance/face/status
+   * Retrieve authenticated employee's face enrollment, consent, and exception status (never exposes template vectors).
+   */
+  async getFaceAttendanceStatus(req, res, next) {
+    try {
+      if (!isAttendanceEligibleUser(req.user)) {
+        throw new ApiError(403, 'Access denied: Account is not eligible for staff attendance.');
+      }
+      const tpl = await FaceTemplate.findOne({ employee: req.user._id }).lean();
+      const isActive = Boolean(tpl && tpl.status === 'active' && tpl.encryptedDescriptor);
+      const isCompatibleModel = Boolean(tpl && tpl.templateVersion === CURRENT_FACE_MODEL_VERSION);
+      return ApiResponse.success(res, 'Face attendance status retrieved', {
+        enrolled: isActive && isCompatibleModel,
+        requiresReEnrollment: isActive && !isCompatibleModel,
+        status: tpl?.status || 'not_enrolled',
+        consentGiven: Boolean(tpl?.consentGiven),
+        consentGivenAt: tpl?.consentGivenAt || null,
+        templateVersion: tpl?.templateVersion || null,
+        expectedModelVersion: CURRENT_FACE_MODEL_VERSION,
+        lastVerifiedAt: tpl?.lastVerifiedAt || null,
+        nonBiometricException: tpl?.nonBiometricException || { status: 'none' },
+      });
+    } catch (err) {
+      logger.error('HR getFaceAttendanceStatus error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/face/enroll
+   * Enroll or re-enroll authenticated employee's own encrypted face template with explicit consent.
+   */
+  async enrollFaceTemplate(req, res, next) {
+    try {
+      if (!isAttendanceEligibleUser(req.user)) {
+        throw new ApiError(403, 'Access denied: Account is not eligible for staff biometric enrollment.');
+      }
+
+      const {
+        descriptor,
+        liveness,
+        consentGiven,
+        consentTextVersion = 'v1.0',
+        modelVersion = CURRENT_FACE_MODEL_VERSION,
+        challengeNonce,
+      } = req.body || {};
+      if (consentGiven !== true) {
+        throw new ApiError(400, 'Explicit informed biometric consent is required before enrollment.');
+      }
+
+      const emp = await User.findById(req.user._id).select('hospital hospitalId email roleName').lean();
+      const hospitalId = emp?.hospital || emp?.hospitalId || req.user?.hospital || req.user?.hospitalId;
+      if (!hospitalId) {
+        throw new ApiError(400, 'Hospital association is required for biometric enrollment.');
+      }
+
+      await this._consumeFaceChallenge({
+        nonce: challengeNonce,
+        employeeId: req.user._id,
+        hospitalId,
+        action: 'enroll',
+      });
+      assertCompatibleModelVersion(modelVersion);
+      validateLivenessPayload(liveness);
+      const encrypted = encryptFaceDescriptor(descriptor);
+
+      const existing = await FaceTemplate.findOne({ employee: req.user._id });
+      const actionType = existing && existing.encryptedDescriptor ? 're_enroll' : 'enroll';
+
+      const doc = existing || new FaceTemplate({ employee: req.user._id, hospital: hospitalId });
+      doc.hospital = hospitalId;
+      doc.encryptedDescriptor = encrypted.encryptedDescriptor;
+      doc.iv = encrypted.iv;
+      doc.authTag = encrypted.authTag;
+      doc.descriptorLength = encrypted.descriptorLength;
+      doc.templateVersion = CURRENT_FACE_MODEL_VERSION;
+      doc.consentGiven = true;
+      doc.consentGivenAt = new Date();
+      doc.consentTextVersion = String(consentTextVersion || 'v1.0');
+      doc.status = 'active';
+      doc.enrollmentHistory.push({
+        action: actionType,
+        performedBy: req.user._id,
+        performedAt: new Date(),
+        notes: actionType === 're_enroll' ? 'Employee re-enrolled face template' : 'Initial employee face enrollment',
+      });
+
+      await doc.save();
+
+      await AuditLog.create({
+        user: req.user._id,
+        userEmail: emp?.email || req.user?.email || 'staff@hospital.org',
+        action: actionType === 're_enroll' ? 'FACE_RE_ENROLL' : 'FACE_ENROLL',
+        module: 'attendance',
+        resourceId: String(doc._id),
+        hospital: hospitalId,
+        status: 'SUCCESS',
+        details: { consentTextVersion: doc.consentTextVersion, descriptorLength: doc.descriptorLength },
+      });
+
+      return ApiResponse.success(res, 'Face template enrolled securely', {
+        enrolled: true,
+        status: doc.status,
+        consentGiven: doc.consentGiven,
+        consentGivenAt: doc.consentGivenAt,
+      });
+    } catch (err) {
+      logger.error('HR enrollFaceTemplate error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * DELETE /api/v1/hr/attendance/face/enroll
+   * Delete/revoke authenticated employee's own face template (or HR/Admin for a hospital employee).
+   */
+  async deleteFaceTemplate(req, res, next) {
+    try {
+      const ctx = await this._resolveContext(req);
+      const targetEmployeeId = req.params.employeeId || req.user?._id;
+      if (!targetEmployeeId) throw new ApiError(401, 'Authentication required.');
+
+      if (String(targetEmployeeId) !== String(req.user._id) && !ctx.isHR) {
+        throw new ApiError(403, 'Access denied: You can only delete your own biometric template.');
+      }
+
+      const doc = await FaceTemplate.findOne({ employee: targetEmployeeId });
+      if (!doc) {
+        throw new ApiError(404, 'No biometric template found.');
+      }
+      if (!ctx.isSuperAdmin && ctx.hospitalId && String(doc.hospital) !== String(ctx.hospitalId)) {
+        throw new ApiError(403, 'Access denied: Cross-hospital biometric deletion is not permitted.');
+      }
+
+      doc.encryptedDescriptor = '';
+      doc.iv = '';
+      doc.authTag = '';
+      doc.descriptorLength = 0;
+      doc.status = doc.nonBiometricException?.status === 'approved' ? 'exception_approved' : 'revoked';
+      doc.enrollmentHistory.push({
+        action: 'delete',
+        performedBy: req.user._id,
+        performedAt: new Date(),
+        notes: String(targetEmployeeId) === String(req.user._id) ? 'Deleted by employee' : 'Revoked by HR/Admin',
+      });
+      await doc.save();
+
+      await AuditLog.create({
+        user: req.user._id,
+        userEmail: req.user?.email || 'staff@hospital.org',
+        action: 'FACE_TEMPLATE_DELETE',
+        module: 'attendance',
+        resourceId: String(doc._id),
+        hospital: doc.hospital,
+        status: 'SUCCESS',
+        details: { targetEmployeeId: String(targetEmployeeId) },
+      });
+
+      return ApiResponse.success(res, 'Biometric face template deleted', { enrolled: false, status: doc.status });
+    } catch (err) {
+      logger.error('HR deleteFaceTemplate error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/face/exception-request
+   * Request a non-biometric attendance exception for employees unable to use face verification.
+   */
+  async requestNonBiometricException(req, res, next) {
+    try {
+      if (!isAttendanceEligibleUser(req.user)) {
+        throw new ApiError(403, 'Access denied: Account is not eligible for staff attendance.');
+      }
+      const { reason = '' } = req.body || {};
+      if (!reason || reason.trim().length < 5) {
+        throw new ApiError(400, 'Please provide a valid reason (minimum 5 characters) for the non-biometric exception.');
+      }
+      const emp = await User.findById(req.user._id).select('hospital hospitalId').lean();
+      const hospitalId = emp?.hospital || emp?.hospitalId || req.user?.hospital || req.user?.hospitalId;
+      if (!hospitalId) {
+        throw new ApiError(400, 'Hospital association is required.');
+      }
+
+      const doc = (await FaceTemplate.findOne({ employee: req.user._id })) ||
+        new FaceTemplate({ employee: req.user._id, hospital: hospitalId, consentGiven: false, status: 'revoked' });
+
+      doc.nonBiometricException = {
+        status: 'pending',
+        reason: reason.trim(),
+        requestedAt: new Date(),
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewerRemarks: '',
+      };
+      doc.enrollmentHistory.push({
+        action: 'exception_request',
+        performedBy: req.user._id,
+        performedAt: new Date(),
+        notes: reason.trim(),
+      });
+      await doc.save();
+
+      return ApiResponse.success(res, 'Non-biometric attendance exception request submitted for HR review', {
+        nonBiometricException: doc.nonBiometricException,
+      });
+    } catch (err) {
+      logger.error('HR requestNonBiometricException error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/face/exception/:employeeId/review
+   * HR/Admin approves or rejects a non-biometric attendance exception.
+   */
+  async reviewNonBiometricException(req, res, next) {
+    try {
+      const ctx = await this._resolveContext(req);
+      if (!ctx.isHR) {
+        throw new ApiError(403, 'Access denied: Only HR/Admin can review biometric exception requests.');
+      }
+      const { employeeId } = req.params;
+      const { decision, remarks = '' } = req.body || {};
+      if (!['approved', 'rejected'].includes(decision)) {
+        throw new ApiError(400, "Decision must be 'approved' or 'rejected'.");
+      }
+      if (String(employeeId) === String(req.user._id) && !ctx.isSuperAdmin) {
+        throw new ApiError(403, 'Access denied: You cannot approve your own biometric exception.');
+      }
+
+      const doc = await FaceTemplate.findOne({ employee: employeeId });
+      if (!doc) {
+        throw new ApiError(404, 'Biometric exception request not found.');
+      }
+      if (!ctx.isSuperAdmin && ctx.hospitalId && String(doc.hospital) !== String(ctx.hospitalId)) {
+        throw new ApiError(403, 'Access denied: Cross-hospital review is not permitted.');
+      }
+
+      doc.nonBiometricException.status = decision;
+      doc.nonBiometricException.reviewedBy = req.user._id;
+      doc.nonBiometricException.reviewedAt = new Date();
+      doc.nonBiometricException.reviewerRemarks = String(remarks || '').trim();
+      if (decision === 'approved' && !doc.encryptedDescriptor) {
+        doc.status = 'exception_approved';
+      }
+      doc.enrollmentHistory.push({
+        action: decision === 'approved' ? 'exception_approve' : 'exception_reject',
+        performedBy: req.user._id,
+        performedAt: new Date(),
+        notes: String(remarks || '').trim(),
+      });
+      await doc.save();
+
+      await AuditLog.create({
+        user: req.user._id,
+        userEmail: req.user?.email || 'hr@hospital.org',
+        action: 'FACE_EXCEPTION_REVIEW',
+        module: 'attendance',
+        resourceId: String(doc._id),
+        hospital: doc.hospital,
+        status: 'SUCCESS',
+        details: { employeeId: String(employeeId), decision, remarks },
+      });
+
+      return ApiResponse.success(res, `Biometric exception ${decision}`, {
+        nonBiometricException: doc.nonBiometricException,
+        status: doc.status,
+      });
+    } catch (err) {
+      logger.error('HR reviewNonBiometricException error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/face/check-in & check-out
+   * Verify liveness + face descriptor (or approved non-biometric exception) and record server-timestamped attendance.
+   */
+  async faceCheckInOut(req, res, next, action = 'check_in') {
+    try {
+      if (!isAttendanceEligibleUser(req.user)) {
+        throw new ApiError(403, 'Access denied: Patient or inactive accounts cannot access staff attendance.');
+      }
+
+      const {
+        descriptor,
+        liveness,
+        notes = '',
+        useException = false,
+        modelVersion = CURRENT_FACE_MODEL_VERSION,
+        challengeNonce,
+      } = req.body || {};
+      const emp = await User.findById(req.user._id).select('hospital hospitalId isActive status roleName');
+      if (!emp || !isAttendanceEligibleUser(emp)) {
+        throw new ApiError(404, 'Active eligible staff account not found.');
+      }
+
+      const empHospitalId = (emp.hospital || emp.hospitalId)?.toString();
+      const template = await FaceTemplate.findOne({ employee: emp._id });
+      if (!template) {
+        throw new ApiError(400, 'Face enrollment is required before using Face Check-In / Check-Out.');
+      }
+      if (empHospitalId && String(template.hospital) !== empHospitalId) {
+        throw new ApiError(403, 'Cross-hospital biometric attendance is not permitted.');
+      }
+
+      let source = 'face_recognition';
+      let matchResult = null;
+
+      if (useException && template.nonBiometricException?.status === 'approved') {
+        source = 'biometric_exception';
+      } else {
+        if (template.status !== 'active' || !template.consentGiven || !template.encryptedDescriptor) {
+          throw new ApiError(400, 'Active face enrollment with consent is required (or use an approved non-biometric exception).');
+        }
+        assertCompatibleModelVersion(modelVersion, template.templateVersion);
+        await this._consumeFaceChallenge({
+          nonce: challengeNonce,
+          employeeId: emp._id,
+          hospitalId: template.hospital,
+          action,
+        });
+        validateLivenessPayload(liveness);
+        matchResult = verifyFaceMatch(descriptor, template);
+        if (!matchResult.matched) {
+          await AuditLog.create({
+            user: emp._id,
+            userEmail: req.user?.email || 'staff@hospital.org',
+            action: action === 'check_in' ? 'FACE_CHECK_IN_FAILED' : 'FACE_CHECK_OUT_FAILED',
+            module: 'attendance',
+            resourceId: String(template._id),
+            hospital: template.hospital,
+            status: 'FAILURE',
+            details: {
+              distance: matchResult.distance,
+              similarity: matchResult.similarity,
+              threshold: matchResult.threshold,
+              modelVersion: template.templateVersion,
+            },
+          });
+          throw new ApiError(401, 'Face verification did not match your enrolled template. Please try again in good lighting.');
+        }
+        template.lastVerifiedAt = new Date();
+        await template.save();
+      }
+
+      const sanitizedReq = {
+        user: req.user,
+        ip: req.ip,
+        headers: req.headers,
+        body: {
+          notes: typeof notes === 'string' ? notes : '',
+          checkInSource: source,
+          checkOutSource: source,
+          checkInIp: req.ip || '',
+          checkOutIp: req.ip || '',
+        },
+      };
+
+      if (matchResult !== null) {
+        logger.info(`Face ${action} verified for user ${emp._id} (distance=${matchResult.distance}, similarity=${matchResult.similarity})`);
+      }
+
+      if (action === 'check_in') {
+        return this.checkInAttendance(sanitizedReq, res, next);
+      }
+      return this.checkOutAttendance(sanitizedReq, res, next);
+    } catch (err) {
+      logger.error(`HR faceCheckInOut (${action}) error:`, err);
       return next(err);
     }
   }
@@ -6934,7 +7392,7 @@ class HRController {
 
       // Find active hospital employees
       const empFilter = {
-        roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
+        roleName: { $nin: ['PATIENT'] },
         isActive: true,
         status: 'active',
       };
@@ -7163,7 +7621,7 @@ class HRController {
       const totalWorkingDays = calculateWorkingDaysInPeriod(startDate, endDate, weeklyOffDays);
 
       const empFilter = {
-        roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
+        roleName: { $nin: ['PATIENT'] },
         isActive: true,
         status: 'active',
       };

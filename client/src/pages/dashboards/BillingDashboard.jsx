@@ -25,6 +25,7 @@ import RefundsTab from './billing/RefundsTab';
 import DailyCollectionTab from './billing/DailyCollectionTab';
 import BillingSettingsTab from './billing/BillingSettingsTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 
 export default function BillingDashboard() {
   const { user } = useAuth();
@@ -69,6 +70,8 @@ export default function BillingDashboard() {
         );
       case 'my-attendance':
         return <StaffSelfAttendanceTab />;
+      case 'my-payslips':
+        return <MyPayslipsTab />;
       case 'settings':
         return (
           <BillingSettingsTab

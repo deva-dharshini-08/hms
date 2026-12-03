@@ -24,6 +24,7 @@ import { useAuth } from '../../context/useAuth';
 // Laboratory Sub-Module Tabs
 import LabOverviewTab from './lab/LabOverviewTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 import LabRequestsTab from './lab/LabRequestsTab';
 import SampleCollectionTab from './lab/SampleCollectionTab';
 import SampleTrackingTab from './lab/SampleTrackingTab';
@@ -156,6 +157,8 @@ export default function LabTechnicianDashboard() {
             );
           case 'my-attendance':
             return <StaffSelfAttendanceTab />;
+          case 'my-payslips':
+            return <MyPayslipsTab />;
           case 'settings':
             return (
               <LabSettingsTab

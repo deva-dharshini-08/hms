@@ -23,6 +23,7 @@ import { useAuth } from '../../context/useAuth';
 // Tab Subcomponents
 import ReceptionOverviewTab from './reception/ReceptionOverviewTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 import PatientRegistrationTab from './reception/PatientRegistrationTab';
 import PatientsListTab from './reception/PatientsListTab';
 import AppointmentsTab from './reception/AppointmentsTab';
@@ -190,6 +191,8 @@ export default function ReceptionistDashboard() {
 
           case 'my-attendance':
             return <StaffSelfAttendanceTab />;
+          case 'my-payslips':
+            return <MyPayslipsTab />;
           case 'settings':
             return (
               <ReceptionSettingsTab

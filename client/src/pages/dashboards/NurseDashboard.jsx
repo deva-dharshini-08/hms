@@ -28,6 +28,7 @@ import NurseHandoverTab from './nurse/NurseHandoverTab';
 import NurseAlertsTab from './nurse/NurseAlertsTab';
 import NurseSettingsTab from './nurse/NurseSettingsTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 
 export default function NurseDashboard() {
   const { user } = useAuth();
@@ -77,6 +78,8 @@ export default function NurseDashboard() {
 
           case 'my-attendance':
             return <StaffSelfAttendanceTab />;
+          case 'my-payslips':
+            return <MyPayslipsTab />;
 
           case 'alerts':
             return <NurseAlertsTab user={user} onNavigateTab={handleNavigateTab} />;

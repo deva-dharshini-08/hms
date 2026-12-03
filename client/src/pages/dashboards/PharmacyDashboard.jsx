@@ -30,6 +30,7 @@ import SuppliersReportsTab from './pharmacy/SuppliersReportsTab';
 import NotificationsTab from './pharmacy/NotificationsTab';
 import PharmacyProfileTab from './pharmacy/PharmacyProfileTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 
 export default function PharmacyDashboard() {
   const { user } = useAuth();
@@ -188,6 +189,8 @@ export default function PharmacyDashboard() {
             return <PharmacyProfileTab />;
           case 'my-attendance':
             return <StaffSelfAttendanceTab />;
+          case 'my-payslips':
+            return <MyPayslipsTab />;
 
           default:
             return (

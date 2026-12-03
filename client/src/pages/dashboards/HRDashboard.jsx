@@ -28,6 +28,7 @@ import HRPayrollTab from './hr/HRPayrollTab';
 import HRReportsTab from './hr/HRReportsTab';
 import HRSettingsTab from './hr/HRSettingsTab';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 import {
   LayoutDashboard,
   Users,
@@ -68,6 +69,8 @@ export default function HRDashboard() {
         return <HRAttendanceTab user={user} onNavigateTab={handleNavigateTab} />;
       case 'my-attendance':
         return <StaffSelfAttendanceTab />;
+      case 'my-payslips':
+        return <MyPayslipsTab />;
       case 'rosters':
         return <HRShiftRostersTab user={user} onNavigateTab={handleNavigateTab} />;
       case 'leaves':

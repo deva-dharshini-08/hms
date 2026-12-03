@@ -13,19 +13,20 @@ import {
   Clock,
   LogIn,
   LogOut,
-  Coffee,
   Calendar,
   RefreshCw,
   AlertCircle,
   Edit3,
   CheckCircle2,
-  QrCode,
+  Camera,
+  ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/useAuth';
 import { hrService } from '../../../../services/hr.service';
 import { unwrapData } from '../../../../utils/apiResponse';
 import AttendanceCorrectionModal from './AttendanceCorrectionModal';
-import AttendanceQrModal from './AttendanceQrModal';
+import FaceAttendanceModal from './FaceAttendanceModal';
 
 const STATUS_META = {
   present: { bg: '#dcfce7', text: '#15803d', label: 'Present' },
@@ -106,8 +107,9 @@ export default function StaffSelfAttendanceTab() {
 
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
-  const [isQrScanOpen, setIsQrScanOpen] = useState(false);
-  const [qrScanAction, setQrScanAction] = useState('check_in');
+  const [faceStatus, setFaceStatus] = useState(null);
+  const [faceModalMode, setFaceModalMode] = useState('check_in');
+  const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
 
   const loadMyAttendance = useCallback(async () => {
     if (!userId || isPatient) {
@@ -117,16 +119,22 @@ export default function StaffSelfAttendanceTab() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await hrService.getEmployeeAttendanceHistory(userId, {
-        month,
-        year,
-        status: statusFilter,
-        limit: 100,
-      });
+      const [res, faceRes] = await Promise.all([
+        hrService.getEmployeeAttendanceHistory(userId, {
+          month,
+          year,
+          status: statusFilter,
+          limit: 100,
+        }),
+        hrService.getFaceAttendanceStatus().catch(() => null),
+      ]);
       const data = unwrapData(res, {});
       const list = Array.isArray(data?.records) ? data.records : [];
       setRecords(list);
       setStats(data?.stats || null);
+      if (faceRes) {
+        setFaceStatus(unwrapData(faceRes, null));
+      }
 
       const resolvedTodayStr = data?.todayDateStr || formatDateInTimezone(new Date(), data?.timezone);
       const todayMatch =
@@ -153,61 +161,40 @@ export default function StaffSelfAttendanceTab() {
     );
   }
 
-  const handleCheckIn = async () => {
+  const handleDeleteFaceTemplate = async () => {
+    if (!window.confirm('Delete your enrolled biometric face template? You will need to re-enroll or request an exception before Face Check-In.')) {
+      return;
+    }
     setActionLoading(true);
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      await hrService.checkInAttendance({});
-      setSuccessMsg('Checked in successfully.');
+      await hrService.deleteFaceTemplate();
+      setSuccessMsg('Your biometric face template has been deleted.');
       await loadMyAttendance();
     } catch (err) {
-      setErrorMsg(err?.response?.data?.message || err?.message || 'Check-in failed.');
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to delete face template.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleCheckOut = async () => {
-    setActionLoading(true);
+  const openFaceAttendance = (mode) => {
     setErrorMsg('');
     setSuccessMsg('');
-    try {
-      await hrService.checkOutAttendance({
-        attendanceId: todayRecord?._id,
-      });
-      setSuccessMsg('Checked out successfully.');
-      await loadMyAttendance();
-    } catch (err) {
-      setErrorMsg(err?.response?.data?.message || err?.message || 'Check-out failed.');
-    } finally {
-      setActionLoading(false);
+    const hasException = faceStatus?.nonBiometricException?.status === 'approved';
+    if (!faceStatus?.enrolled && !hasException) {
+      setFaceModalMode('enroll');
+      setIsFaceModalOpen(true);
+      return;
     }
-  };
-
-  const ongoingBreak = (todayRecord?.breaks || []).find((b) => !b.endTime);
-
-  const handleBreakToggle = async () => {
-    if (!todayRecord?._id) return;
-    setActionLoading(true);
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      await hrService.recordAttendanceBreak({
-        attendanceId: todayRecord._id,
-        action: ongoingBreak ? 'end' : 'start',
-      });
-      setSuccessMsg(ongoingBreak ? 'Break ended.' : 'Break started.');
-      await loadMyAttendance();
-    } catch (err) {
-      setErrorMsg(err?.response?.data?.message || err?.message || 'Unable to update break.');
-    } finally {
-      setActionLoading(false);
-    }
+    setFaceModalMode(mode);
+    setIsFaceModalOpen(true);
   };
 
   const isCheckedInNow = Boolean(todayRecord?.checkIn && !todayRecord?.checkOut);
-  const canCheckIn = !todayRecord?.checkIn;
+  const isCompletedToday = Boolean(todayRecord?.checkIn && todayRecord?.checkOut);
+  const canCheckIn = !todayRecord?.checkIn && !isCompletedToday;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
@@ -235,10 +222,7 @@ export default function StaffSelfAttendanceTab() {
             <button
               type="button"
               disabled={!canCheckIn || actionLoading}
-              onClick={() => {
-                setQrScanAction('check_in');
-                setIsQrScanOpen(true);
-              }}
+              onClick={() => openFaceAttendance('check_in')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -247,23 +231,20 @@ export default function StaffSelfAttendanceTab() {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '0.55rem 1rem',
+                padding: '0.55rem 1.05rem',
                 fontSize: '0.85rem',
                 fontWeight: 600,
                 cursor: canCheckIn && !actionLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              <QrCode size={15} />
-              <span>Scan QR to Check In</span>
+              <LogIn size={15} />
+              <span>Check In</span>
             </button>
 
             <button
               type="button"
               disabled={!isCheckedInNow || actionLoading}
-              onClick={() => {
-                setQrScanAction('check_out');
-                setIsQrScanOpen(true);
-              }}
+              onClick={() => openFaceAttendance('check_out')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -272,87 +253,15 @@ export default function StaffSelfAttendanceTab() {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '0.55rem 1rem',
+                padding: '0.55rem 1.05rem',
                 fontSize: '0.85rem',
                 fontWeight: 600,
                 cursor: isCheckedInNow && !actionLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              <QrCode size={15} />
-              <span>Scan QR to Check Out</span>
+              <LogOut size={15} />
+              <span>Check Out</span>
             </button>
-
-            {roleName !== 'DOCTOR' && (
-              <>
-                <button
-                  type="button"
-                  disabled={!canCheckIn || actionLoading}
-                  onClick={handleCheckIn}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    background: '#ffffff',
-                    color: canCheckIn ? '#0f172a' : '#94a3b8',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '8px',
-                    padding: '0.55rem 0.9rem',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: canCheckIn && !actionLoading ? 'pointer' : 'not-allowed',
-                  }}
-                >
-                  <LogIn size={15} />
-                  <span>Check In</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!isCheckedInNow || actionLoading}
-                  onClick={handleCheckOut}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    background: '#ffffff',
-                    color: isCheckedInNow ? '#0f172a' : '#94a3b8',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '8px',
-                    padding: '0.55rem 0.9rem',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: isCheckedInNow && !actionLoading ? 'pointer' : 'not-allowed',
-                  }}
-                >
-                  <LogOut size={15} />
-                  <span>Check Out</span>
-                </button>
-              </>
-            )}
-
-            {isCheckedInNow && (
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={handleBreakToggle}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  background: '#ffffff',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '0.55rem 0.9rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: actionLoading ? 'not-allowed' : 'pointer',
-                }}
-              >
-                <Coffee size={15} />
-                <span>{ongoingBreak ? 'End Break' : 'Start Break'}</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -410,6 +319,109 @@ export default function StaffSelfAttendanceTab() {
             <div style={{ fontSize: '0.88rem', fontWeight: 600, color: todayRecord?.lateMinutes > 0 ? '#b45309' : '#0f172a', marginTop: '0.25rem' }}>
               {todayRecord?.lateMinutes > 0 ? `${todayRecord.lateMinutes} mins` : 'On Time'}
             </div>
+          </div>
+        </div>
+
+        {/* Biometric Face Enrollment & Consent Strip */}
+        <div
+          style={{
+            marginTop: '0.85rem',
+            padding: '0.75rem 1rem',
+            background: faceStatus?.enrolled ? '#f0fdf4' : '#fffbeb',
+            borderRadius: '10px',
+            border: `1px solid ${faceStatus?.enrolled ? '#bbf7d0' : '#fde68a'}`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', color: '#334155' }}>
+            <ShieldCheck size={17} color={faceStatus?.enrolled ? '#15803d' : '#b45309'} />
+            <span>
+              <strong>Biometric Face Status:</strong>{' '}
+              {faceStatus?.enrolled
+                ? 'Enrolled & Active (128-D Encrypted Neural Template)'
+                : faceStatus?.requiresReEnrollment
+                  ? 'Model Updated — Please Re-Enroll Face'
+                  : faceStatus?.nonBiometricException?.status === 'approved'
+                    ? 'Approved Non-Biometric Exception'
+                    : faceStatus?.nonBiometricException?.status === 'pending'
+                      ? 'Non-Biometric Exception Pending HR Review'
+                      : 'Not Enrolled — Enroll your face before Check In'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setFaceModalMode('enroll');
+                setIsFaceModalOpen(true);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Camera size={13} />
+              <span>{faceStatus?.enrolled ? 'Re-Enroll Face' : 'Enroll Face'}</span>
+            </button>
+
+            {faceStatus?.enrolled && (
+              <button
+                type="button"
+                onClick={handleDeleteFaceTemplate}
+                disabled={actionLoading}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '6px',
+                  border: '1px solid #fecaca',
+                  background: '#ffffff',
+                  color: '#b91c1c',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Trash2 size={13} />
+                <span>Delete Face Data</span>
+              </button>
+            )}
+
+            {faceStatus?.nonBiometricException?.status !== 'approved' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFaceModalMode('exception');
+                  setIsFaceModalOpen(true);
+                }}
+                style={{
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#475569',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Request Exception
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -603,13 +615,19 @@ export default function StaffSelfAttendanceTab() {
         onSuccess={loadMyAttendance}
       />
 
-      <AttendanceQrModal
-        isOpen={isQrScanOpen}
-        onClose={() => setIsQrScanOpen(false)}
-        mode="scan"
-        initialAction={qrScanAction}
-        onSuccess={async (_, act) => {
-          setSuccessMsg(act === 'check_out' ? 'QR Check-Out verified and recorded.' : 'QR Check-In verified and recorded.');
+      <FaceAttendanceModal
+        isOpen={isFaceModalOpen}
+        onClose={() => setIsFaceModalOpen(false)}
+        mode={faceModalMode}
+        faceStatus={faceStatus}
+        onSuccess={async (_, m) => {
+          const msgMap = {
+            enroll: 'Face template enrolled securely.',
+            check_in: 'Morning Check-In verified and recorded.',
+            check_out: 'Evening Check-Out verified and recorded.',
+            exception: 'Non-biometric exception request submitted for HR review.',
+          };
+          setSuccessMsg(msgMap[m] || 'Action completed.');
           await loadMyAttendance();
         }}
       />

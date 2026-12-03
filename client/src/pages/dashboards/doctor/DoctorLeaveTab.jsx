@@ -13,6 +13,17 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+
+const DEFAULT_LEAVE_TYPES = [
+  { type: 'Casual Leave', code: 'CL', defaultDays: 12, description: 'Short notice time off for personal and urgent family matters.' },
+  { type: 'Sick Leave', code: 'SL', defaultDays: 10, description: 'Absence due to illness, medical appointments, or physical recovery.' },
+  { type: 'Earned Leave', code: 'EL', defaultDays: 15, description: 'Planned annual vacation or earned rest leave.' },
+  { type: 'Emergency Leave', code: 'EMG', defaultDays: 5, description: 'Immediate unplanned clinical or family emergency leave.' },
+  { type: 'Study/Conference Leave', code: 'CME', defaultDays: 7, description: 'Continuing Medical Education, seminars, or medical conferences.' },
+  { type: 'Unpaid Leave', code: 'LWP', defaultDays: 0, description: 'Leave without pay subject to special hospital administration approval.' },
+  { type: 'Maternity/Paternity Leave', code: 'MPL', defaultDays: 90, description: 'Parental care leave in accordance with statutory hospital guidelines.' },
+  { type: 'Compensatory Off', code: 'COMP', defaultDays: 0, description: 'Compensatory off for working on gazetted hospital holidays or overtime duty.' },
+];
 import {
   Clock,
   Calendar,
@@ -119,15 +130,23 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
   // ── Fetch Summary & Types ──────────────────────────────────────────
   const fetchSummaryAndTypes = useCallback(async () => {
     try {
-      const [sumRes, typesRes] = await Promise.all([
+      const [sumRes, typesRes] = await Promise.allSettled([
         doctorService.getLeaveSummary(),
         doctorService.getLeaveTypes(),
       ]);
-      setSummaryData(unwrapData(sumRes, null));
-      const typesData = unwrapData(typesRes, {});
-      setConfiguredTypes(typesData?.leaveTypes || (Array.isArray(typesData) ? typesData : []));
+      if (sumRes.status === 'fulfilled') {
+        setSummaryData(unwrapData(sumRes.value, null));
+      }
+      if (typesRes.status === 'fulfilled') {
+        const typesData = unwrapData(typesRes.value, {});
+        const list = typesData?.leaveTypes || (Array.isArray(typesData) ? typesData : []);
+        setConfiguredTypes(list.length > 0 ? list : DEFAULT_LEAVE_TYPES);
+      } else {
+        setConfiguredTypes((prev) => (prev.length > 0 ? prev : DEFAULT_LEAVE_TYPES));
+      }
     } catch (err) {
       console.error('Failed to load leave summary/types:', err);
+      setConfiguredTypes((prev) => (prev.length > 0 ? prev : DEFAULT_LEAVE_TYPES));
     }
   }, []);
 
@@ -305,7 +324,7 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
       };
 
       const res = await doctorService.applyLeave(payload);
-      const msg = res.data?.message || 'Leave application submitted successfully.';
+      const msg = res?.message || res?.data?.message || 'Leave application submitted successfully.';
       setSuccessMessage(msg);
       setIsApplyModalOpen(false);
       fetchSummaryAndTypes();
@@ -886,14 +905,14 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
                       value={formData.leaveType}
                       onChange={(e) => setFormData({ ...formData, leaveType: e.target.value })}
                     >
-                      {configuredTypes.map((t) => (
+                      {(configuredTypes.length > 0 ? configuredTypes : DEFAULT_LEAVE_TYPES).map((t) => (
                         <option key={t.type} value={t.type}>
                           {t.type} {t.defaultDays ? `(Entitlement: ${t.defaultDays} days)` : ''}
                         </option>
                       ))}
                     </select>
                     <span className="doc-leave-form-hint">
-                      {configuredTypes.find((t) => t.type === formData.leaveType)?.description || ''}
+                      {(configuredTypes.length > 0 ? configuredTypes : DEFAULT_LEAVE_TYPES).find((t) => t.type === formData.leaveType)?.description || ''}
                     </span>
                   </div>
 
@@ -1111,7 +1130,7 @@ export default function DoctorLeaveTab({ onNavigateTab }) {
                       value={formData.leaveType}
                       onChange={(e) => setFormData({ ...formData, leaveType: e.target.value })}
                     >
-                      {configuredTypes.map((t) => (
+                      {(configuredTypes.length > 0 ? configuredTypes : DEFAULT_LEAVE_TYPES).map((t) => (
                         <option key={t.type} value={t.type}>
                           {t.type}
                         </option>

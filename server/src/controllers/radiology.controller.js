@@ -30,6 +30,7 @@ const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
+const { toAvatarDataUri } = require('../utils/imageUploadHelper');
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -6359,7 +6360,7 @@ exports.uploadProfilePhoto = async (req, res, next) => {
     const user = await User.findById(userId);
     if (!user) return next(new ApiError(404, 'User not found'));
 
-    user.profileImage = `/api/v1/auth/documents/${req.file.filename}`;
+    user.profileImage = await toAvatarDataUri(req.file);
     await user.save();
 
     await recordAudit(req, 'UPDATE_PROFILE_PHOTO', user._id, {

@@ -28,7 +28,13 @@ const emailService = require('../services/email.service');
 const authService = require('../services/auth.service');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
+const { toAvatarDataUri } = require('../utils/imageUploadHelper');
 const logger = require('../utils/logger');
+const {
+  getDateStrInTimezone,
+  zonedWallClockToDate,
+  addDaysToDateStr,
+} = require('../utils/attendanceHelpers');
 
 /**
  * Time calculation helpers for doctor schedule & slot management
@@ -55,13 +61,52 @@ function formatMinutesToTime(totalMinutes) {
 
 class DoctorController {
   /**
-   * Helper to get start and end Date objects for today
+   * Resolve hospital tenant ID and configured IANA timezone (default Asia/Kolkata).
    */
-  getTodayRange() {
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    return { todayStart, todayEnd };
+  async resolveDoctorScope(req) {
+    const hospitalId = req.user?.hospital || req.user?.hospitalId || null;
+    let timezone = 'Asia/Kolkata';
+    if (hospitalId) {
+      const hs = await HospitalSetting.findById(hospitalId).select('timezone').lean();
+      if (hs?.timezone) timezone = hs.timezone;
+    }
+    return {
+      hospitalId,
+      hospitalScope: hospitalId ? { hospital: hospitalId } : {},
+      timezone,
+    };
+  }
+
+  /**
+   * Helper to get start and end Date objects for today in the hospital's timezone
+   */
+  getTodayRange(timezone = 'Asia/Kolkata') {
+    const todayStr = getDateStrInTimezone(new Date(), timezone);
+    const todayStart = zonedWallClockToDate(todayStr, 0, timezone);
+    const nextDayStart = zonedWallClockToDate(addDaysToDateStr(todayStr, 1), 0, timezone);
+    const todayEnd = new Date(nextDayStart.getTime() - 1);
+    return { todayStart, todayEnd, todayStr, timezone };
+  }
+
+  /**
+   * Helper to get start and end Date objects for a specific YYYY-MM-DD (or Date) in timezone
+   */
+  getDateRangeInTimezone(dateInput, timezone = 'Asia/Kolkata') {
+    let dateStr;
+    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {
+      dateStr = dateInput.trim().slice(0, 10);
+    } else if (dateInput) {
+      const parsed = new Date(dateInput);
+      dateStr = Number.isNaN(parsed.getTime())
+        ? getDateStrInTimezone(new Date(), timezone)
+        : getDateStrInTimezone(parsed, timezone);
+    } else {
+      dateStr = getDateStrInTimezone(new Date(), timezone);
+    }
+    const startOfDay = zonedWallClockToDate(dateStr, 0, timezone);
+    const nextDayStart = zonedWallClockToDate(addDaysToDateStr(dateStr, 1), 0, timezone);
+    const endOfDay = new Date(nextDayStart.getTime() - 1);
+    return { startOfDay, endOfDay, dateStr };
   }
 
   /**
@@ -70,12 +115,18 @@ class DoctorController {
    */
   async getDashboardOverview(req, res, next) {
     try {
-      const doctorId = req.user._id;
-      const { todayStart, todayEnd } = this.getTodayRange();
+      const doctorId = req.user?._id;
+      if (!doctorId) {
+        throw new ApiError(401, 'Authenticated doctor identity is required.');
+      }
+
+      const { hospitalId, hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const { todayStart, todayEnd, todayStr } = this.getTodayRange(timezone);
 
       // 1. Fetch Today's Appointments for this Doctor
       const todayAppointments = await Appointment.find({
         doctor: doctorId,
+        ...hospitalScope,
         appointmentDate: { $gte: todayStart, $lte: todayEnd },
       })
         .populate('patient', 'firstName lastName patientId phone gender dateOfBirth bloodGroup')
@@ -87,19 +138,28 @@ class DoctorController {
       const todayAppointmentsCount = activeAppointments.length;
 
       const waitingPatientsCount = todayAppointments.filter((a) =>
-        ['Pending', 'Confirmed', 'Waiting', 'Checked In'].includes(a.status)
+        ['Pending', 'Confirmed', 'Registered', 'Waiting', 'Checked In'].includes(a.status)
       ).length;
 
       const inProgressCount = todayAppointments.filter((a) =>
         ['In-Progress', 'Consulting'].includes(a.status)
       ).length;
 
-      const completedCount = todayAppointments.filter((a) => a.status === 'Completed').length;
+      const completedCount = todayAppointments.filter((a) =>
+        ['Completed', 'Checked Out'].includes(a.status)
+      ).length;
 
-      // 3. Pending Investigation Reviews for this doctor (Verified by lab, awaiting doctor review)
+      // 3. Pending Investigation Reviews for this doctor (Verified by lab/radiology, awaiting doctor review)
+      const radFilter = {
+        doctor: doctorId,
+        status: { $in: ['Completed', 'Verified', 'Released'] },
+      };
+      if (hospitalId) radFilter.hospital = hospitalId;
+
       const [pendingLabReports, pendingRadiologyReports, followUpsDue] = await Promise.all([
         LabReport.find({
           doctor: doctorId,
+          ...hospitalScope,
           status: { $in: ['Verified', 'Completed', 'Result Ready'] },
         })
           .populate('patient', 'firstName lastName patientId')
@@ -107,10 +167,7 @@ class DoctorController {
           .limit(10)
           .lean(),
 
-        RadiologyReport.find({
-          doctor: doctorId,
-          status: { $in: ['Completed'] },
-        })
+        RadiologyReport.find(radFilter)
           .populate('patient', 'firstName lastName patientId')
           .sort({ updatedAt: -1 })
           .limit(10)
@@ -118,7 +175,9 @@ class DoctorController {
 
         MedicalRecord.find({
           doctor: doctorId,
+          ...hospitalScope,
           followUpDate: { $lte: todayEnd, $ne: null },
+          followUpStatus: { $ne: 'Completed' },
         })
           .populate('patient', 'firstName lastName patientId')
           .sort({ followUpDate: 1 })
@@ -239,12 +298,12 @@ class DoctorController {
 
       // 6. Recent Patient Activity (Latest consultations and prescriptions by this doctor)
       const [recentConsultations, recentPrescriptions] = await Promise.all([
-        MedicalRecord.find({ doctor: doctorId })
+        MedicalRecord.find({ doctor: doctorId, ...hospitalScope })
           .populate('patient', 'firstName lastName patientId')
           .sort({ consultationDate: -1, createdAt: -1 })
           .limit(4)
           .lean(),
-        Prescription.find({ doctor: doctorId })
+        Prescription.find({ doctor: doctorId, ...hospitalScope })
           .populate('patient', 'firstName lastName patientId')
           .sort({ prescriptionDate: -1, createdAt: -1 })
           .limit(4)
@@ -269,7 +328,12 @@ class DoctorController {
 
       recentPrescriptions.forEach((rx) => {
         const p = rx.patient || {};
-        const medCount = Array.isArray(rx.medicines) ? rx.medicines.length : 0;
+        const meds = Array.isArray(rx.medications)
+          ? rx.medications
+          : Array.isArray(rx.medicines)
+            ? rx.medicines
+            : [];
+        const medCount = meds.length;
         recentActivity.push({
           id: rx._id,
           type: 'prescription',
@@ -285,24 +349,26 @@ class DoctorController {
       recentActivity.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       const trimmedActivity = recentActivity.slice(0, 5);
 
-      // 7. Compact Consultation Overview (Last 7 days completion trend)
+      // 7. Compact Consultation Overview (Last 7 days completion trend in hospital timezone)
       const trends = [];
-      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-        const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+        const dStr = addDaysToDateStr(todayStr, -i);
+        const dayStart = zonedWallClockToDate(dStr, 0, timezone);
+        const nextStart = zonedWallClockToDate(addDaysToDateStr(dStr, 1), 0, timezone);
+        const dayEnd = new Date(nextStart.getTime() - 1);
 
         const count = await Appointment.countDocuments({
           doctor: doctorId,
-          status: 'Completed',
+          ...hospitalScope,
+          status: { $in: ['Completed', 'Checked Out'] },
           appointmentDate: { $gte: dayStart, $lte: dayEnd },
         });
 
+        const labelDate = zonedWallClockToDate(dStr, 12 * 60, timezone);
         trends.push({
-          day: dayNames[dayStart.getDay()],
-          date: dayStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+          day: new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(labelDate),
+          date: new Intl.DateTimeFormat('en-US', { timeZone: timezone, month: 'short', day: 'numeric' }).format(labelDate),
+          dateStr: dStr,
           completed: count,
         });
       }
@@ -370,34 +436,31 @@ class DoctorController {
         limit = 20,
       } = req.query;
 
-      // 1. Resolve date boundaries
-      let startOfDay, endOfDay;
-      if (date && typeof date === 'string' && date.includes('-')) {
-        const [year, month, day] = date.split('-').map(Number);
-        if (year && month && day) {
-          startOfDay = new Date(year, month - 1, day, 0, 0, 0, 0);
-          endOfDay = new Date(year, month - 1, day, 23, 59, 59, 999);
-        } else {
-          const parsed = new Date(date);
-          startOfDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 0, 0, 0, 0);
-          endOfDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 23, 59, 59, 999);
-        }
-      } else {
-        const now = new Date();
-        startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-        endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-      }
+      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
+
+      // 1. Resolve date boundaries in hospital timezone (default Asia/Kolkata)
+      const { startOfDay, endOfDay } = this.getDateRangeInTimezone(date, timezone);
 
       // 2. Fetch all appointments assigned to this doctor for the given day
       const baseScope = {
         doctor: doctorId,
+        ...hospitalScope,
         appointmentDate: { $gte: startOfDay, $lte: endOfDay },
       };
 
-      const dayAppointments = await Appointment.find(baseScope)
+      const rawDayAppointments = await Appointment.find(baseScope)
         .populate('patient', 'firstName lastName patientId phone gender dateOfBirth bloodGroup')
         .sort({ appointmentTime: 1 })
         .lean();
+
+      // Prevent duplicate queue entries by appointment _id
+      const seenAptIds = new Set();
+      const dayAppointments = rawDayAppointments.filter((apt) => {
+        const key = String(apt._id);
+        if (seenAptIds.has(key)) return false;
+        seenAptIds.add(key);
+        return true;
+      });
 
       // 3. Derive real, mutually consistent queue counts
       const waitingCount = dayAppointments.filter((a) =>
@@ -627,14 +690,13 @@ class DoctorController {
         sort = 'time_asc',
       } = req.query;
 
-      const query = { doctor: doctorId };
+      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const query = { doctor: doctorId, ...hospitalScope };
 
-      // Date filtering
+      // Date filtering in hospital timezone (Asia/Kolkata)
       let dateFilter = null;
       if (date && date !== 'all') {
-        const d = new Date(date);
-        const dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-        const dEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+        const { startOfDay: dStart, endOfDay: dEnd } = this.getDateRangeInTimezone(date, timezone);
         dateFilter = { $gte: dStart, $lte: dEnd };
         query.appointmentDate = dateFilter;
       }
@@ -696,7 +758,7 @@ class DoctorController {
       ]);
 
       // Summary counts for the selected date scope (mutually exclusive)
-      const baseScopeQuery = { doctor: doctorId };
+      const baseScopeQuery = { doctor: doctorId, ...hospitalScope };
       if (dateFilter) {
         baseScopeQuery.appointmentDate = dateFilter;
       }
@@ -707,7 +769,7 @@ class DoctorController {
         confirmed: allScoped.filter((a) => ['Pending', 'Confirmed', 'Rescheduled'].includes(a.status)).length,
         waiting: allScoped.filter((a) => ['Waiting', 'Checked In'].includes(a.status)).length,
         inProgress: allScoped.filter((a) => ['In-Progress', 'Consulting'].includes(a.status)).length,
-        completed: allScoped.filter((a) => a.status === 'Completed').length,
+        completed: allScoped.filter((a) => ['Completed', 'Checked Out'].includes(a.status)).length,
         cancelled: allScoped.filter((a) => ['Cancelled', 'No Show'].includes(a.status)).length,
       };
 
@@ -2489,19 +2551,19 @@ class DoctorController {
       const pageNum = Math.max(parseInt(page, 10) || 1, 1);
       const limitNum = Math.max(parseInt(limit, 10) || 20, 1);
 
-      // 1. Build date filter if provided
+      const { hospitalId, hospitalScope, timezone } = await this.resolveDoctorScope(req);
+
+      // 1. Build date filter in hospital timezone (Asia/Kolkata)
       let dateQuery = {};
       if (date) {
-        const start = new Date(date);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(date);
-        end.setHours(23, 59, 59, 999);
-        dateQuery = { consultationDate: { $gte: start, $lte: end } };
+        const { startOfDay, endOfDay } = this.getDateRangeInTimezone(date, timezone);
+        dateQuery = { consultationDate: { $gte: startOfDay, $lte: endOfDay } };
       }
 
       // 2. Fetch completed consultations (MedicalRecord)
       const recordQuery = {
         doctor: doctorId,
+        ...hospitalScope,
         ...dateQuery,
       };
 
@@ -2552,18 +2614,16 @@ class DoctorController {
       // 3. Fetch in-progress or waiting appointments for today/date if requested
       let activeVisits = [];
       if (status === 'all' || status === 'in-progress' || status === 'waiting') {
-        const aptDateRange = date
-          ? {
-              $gte: new Date(new Date(date).setHours(0, 0, 0, 0)),
-              $lte: new Date(new Date(date).setHours(23, 59, 59, 999)),
-            }
-          : {
-              $gte: new Date(new Date().setHours(0, 0, 0, 0)),
-              $lte: new Date(new Date().setHours(23, 59, 59, 999)),
-            };
+        const { startOfDay: aptStart, endOfDay: aptEnd } = this.getDateRangeInTimezone(date || null, timezone);
+        const aptDateRange = { $gte: aptStart, $lte: aptEnd };
+
+        const completedAppointmentIds = new Set(
+          records.map((r) => (r.appointment ? String(r.appointment._id || r.appointment) : null)).filter(Boolean)
+        );
 
         const activeApts = await Appointment.find({
           doctor: doctorId,
+          ...hospitalScope,
           appointmentDate: aptDateRange,
           status: { $in: ['In-Progress', 'Waiting', 'Checked In'] },
         })
@@ -2572,7 +2632,7 @@ class DoctorController {
           .lean();
 
         activeVisits = activeApts
-          .filter((a) => a.patient)
+          .filter((a) => a.patient && !completedAppointmentIds.has(String(a._id)))
           .map((a) => {
             const p = a.patient;
             let age = null;
@@ -2902,9 +2962,11 @@ class DoctorController {
         }
       }
 
+      const doctorHospitalId = req.user?.hospital || req.user?.hospitalId || patient.hospital || null;
       const medicalRecord = new MedicalRecord({
         patient: patientId,
         doctor: doctorId,
+        hospital: doctorHospitalId,
         appointment: appointmentId || null,
         consultationDate: new Date(),
         diagnosis: diagnosis.trim(),
@@ -5527,10 +5589,12 @@ class DoctorController {
   async getDoctorLeaveSummary(req, res, next) {
     try {
       const doctorId = req.user._id;
-      const today = new Date();
-      const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0, 0);
-      const startOfYear = new Date(today.getFullYear(), 0, 1, 0, 0, 0, 0);
-      const endOfYear = new Date(today.getFullYear(), 11, 31, 23, 59, 59, 999);
+      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const { todayStart, todayStr } = this.getTodayRange(timezone);
+      const currentYear = Number(todayStr.slice(0, 4)) || new Date().getFullYear();
+      const startOfYear = zonedWallClockToDate(`${currentYear}-01-01`, 0, timezone);
+      const nextYearStart = zonedWallClockToDate(`${currentYear + 1}-01-01`, 0, timezone);
+      const endOfYear = new Date(nextYearStart.getTime() - 1);
 
       const doctorUser = await User.findById(doctorId).select('leaveEntitlements department specialization firstName lastName').lean();
       const entitlements = doctorUser?.leaveEntitlements || {
@@ -5541,10 +5605,18 @@ class DoctorController {
         studyLeave: 7,
       };
 
-      // Query all leaves for this doctor in current calendar year
+      const doctorOwnerFilter = {
+        $or: [{ doctor: doctorId }, { employee: doctorId }],
+        ...hospitalScope,
+      };
+
+      // Query all leaves for this doctor overlapping current calendar year or currently pending
       const yearLeaves = await Leave.find({
-        doctor: doctorId,
-        startDate: { $gte: startOfYear, $lte: endOfYear },
+        ...doctorOwnerFilter,
+        $or: [
+          { startDate: { $lte: endOfYear }, endDate: { $gte: startOfYear } },
+          { status: 'Pending' },
+        ],
       }).lean();
 
       // Counts by status
@@ -5553,11 +5625,11 @@ class DoctorController {
       const rejectedCount = yearLeaves.filter((l) => l.status === 'Rejected').length;
       const cancelledCount = yearLeaves.filter((l) => l.status === 'Cancelled').length;
 
-      // Upcoming approved leaves (from today onwards)
+      // Upcoming approved leaves (from today onwards in hospital timezone)
       const upcomingLeaves = await Leave.find({
-        doctor: doctorId,
+        ...doctorOwnerFilter,
         status: 'Approved',
-        endDate: { $gte: startOfToday },
+        endDate: { $gte: todayStart },
       })
         .sort({ startDate: 1 })
         .lean();
@@ -5637,7 +5709,7 @@ class DoctorController {
           totalEntitledDays: totalEntitled,
           totalUsedDays: totalUsed,
           totalRemainingDays: totalRemaining,
-          policyYear: today.getFullYear(),
+          policyYear: currentYear,
         },
         balances,
         doctor: {
@@ -5732,7 +5804,11 @@ class DoctorController {
         sortOrder = 'desc',
       } = req.query;
 
-      const filter = { doctor: doctorId };
+      const { hospitalScope, timezone } = await this.resolveDoctorScope(req);
+      const filter = {
+        ...hospitalScope,
+        $and: [{ $or: [{ doctor: doctorId }, { employee: doctorId }] }],
+      };
 
       if (status && status !== 'all') {
         filter.status = status;
@@ -5742,24 +5818,24 @@ class DoctorController {
       }
 
       if (startDate && endDate) {
-        const sParts = startDate.split('T')[0].split('-').map(Number);
-        const eParts = endDate.split('T')[0].split('-').map(Number);
-        const start = new Date(sParts[0], sParts[1] - 1, sParts[2], 0, 0, 0, 0);
-        const end = new Date(eParts[0], eParts[1] - 1, eParts[2], 23, 59, 59, 999);
-        filter.startDate = { $gte: start };
-        filter.endDate = { $lte: end };
+        const { startOfDay: start } = this.getDateRangeInTimezone(startDate, timezone);
+        const { endOfDay: end } = this.getDateRangeInTimezone(endDate, timezone);
+        filter.startDate = { $lte: end };
+        filter.endDate = { $gte: start };
       } else if (startDate) {
-        const sParts = startDate.split('T')[0].split('-').map(Number);
-        filter.startDate = { $gte: new Date(sParts[0], sParts[1] - 1, sParts[2], 0, 0, 0, 0) };
+        const { startOfDay: start } = this.getDateRangeInTimezone(startDate, timezone);
+        filter.endDate = { $gte: start };
       }
 
       if (search && search.trim()) {
         const term = search.trim();
-        filter.$or = [
-          { leaveId: { $regex: term, $options: 'i' } },
-          { reason: { $regex: term, $options: 'i' } },
-          { leaveType: { $regex: term, $options: 'i' } },
-        ];
+        filter.$and.push({
+          $or: [
+            { leaveId: { $regex: term, $options: 'i' } },
+            { reason: { $regex: term, $options: 'i' } },
+            { leaveType: { $regex: term, $options: 'i' } },
+          ],
+        });
       }
 
       const p = Math.max(1, parseInt(page, 10) || 1);
@@ -5803,10 +5879,14 @@ class DoctorController {
       const doctorId = req.user._id;
       const { id } = req.params;
 
+      const { hospitalScope } = await this.resolveDoctorScope(req);
       const isObjectId = mongoose.Types.ObjectId.isValid(id);
       const query = {
-        doctor: doctorId,
-        $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }],
+        ...hospitalScope,
+        $and: [
+          { $or: [{ doctor: doctorId }, { employee: doctorId }] },
+          { $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }] },
+        ],
       };
 
       const leave = await Leave.findOne(query)
@@ -5853,10 +5933,10 @@ class DoctorController {
         throw new ApiError(400, 'Please provide a clear reason for your leave (minimum 5 characters).');
       }
 
-      const sParts = startDate.split('T')[0].split('-').map(Number);
-      const eParts = endDate.split('T')[0].split('-').map(Number);
-      const start = new Date(sParts[0], sParts[1] - 1, sParts[2], 0, 0, 0, 0);
-      const end = new Date(eParts[0], eParts[1] - 1, eParts[2], 23, 59, 59, 999);
+      const { hospitalId, timezone } = await this.resolveDoctorScope(req);
+      const { todayStart, todayStr } = this.getTodayRange(timezone);
+      const { startOfDay: start, dateStr: sStr } = this.getDateRangeInTimezone(startDate, timezone);
+      const { endOfDay: end, dateStr: eStr } = this.getDateRangeInTimezone(endDate, timezone);
 
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         throw new ApiError(400, 'Invalid start or end date format.');
@@ -5866,36 +5946,34 @@ class DoctorController {
         throw new ApiError(400, 'End date cannot be earlier than start date.');
       }
 
-      // Past date check: start date cannot be before today (00:00:00)
-      const today = new Date();
-      const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0, 0);
-      if (start < startOfToday) {
+      // Past date check: start date cannot be before today in hospital timezone
+      if (start < todayStart) {
         throw new ApiError(400, 'Leave start date cannot be in the past.');
       }
 
       // Half-day checks
       let daysCount = 1;
       if (isHalfDay) {
-        if (sParts[0] !== eParts[0] || sParts[1] !== eParts[1] || sParts[2] !== eParts[2]) {
+        if (sStr !== eStr) {
           throw new ApiError(400, 'Half-day leave must be on a single date.');
         }
         daysCount = 0.5;
       } else {
         const msPerDay = 24 * 60 * 60 * 1000;
-        daysCount = Math.round((end.getTime() - start.getTime()) / msPerDay) + 1;
+        daysCount = Math.max(1, Math.round((end.getTime() - start.getTime()) / msPerDay));
       }
 
       // 2. Overlap check with existing Pending or Approved leaves
       const overlappingLeave = await Leave.findOne({
-        doctor: doctorId,
+        $or: [{ doctor: doctorId }, { employee: doctorId }],
         status: { $in: ['Pending', 'Approved'] },
         startDate: { $lte: end },
         endDate: { $gte: start },
       }).lean();
 
       if (overlappingLeave) {
-        const oStart = `${overlappingLeave.startDate.getFullYear()}-${String(overlappingLeave.startDate.getMonth() + 1).padStart(2, '0')}-${String(overlappingLeave.startDate.getDate()).padStart(2, '0')}`;
-        const oEnd = `${overlappingLeave.endDate.getFullYear()}-${String(overlappingLeave.endDate.getMonth() + 1).padStart(2, '0')}-${String(overlappingLeave.endDate.getDate()).padStart(2, '0')}`;
+        const oStart = overlappingLeave.startDateStr || getDateStrInTimezone(overlappingLeave.startDate, timezone);
+        const oEnd = overlappingLeave.endDateStr || getDateStrInTimezone(overlappingLeave.endDate, timezone);
         throw new ApiError(
           409,
           `You already have an active ${overlappingLeave.status} leave request (${overlappingLeave.leaveId}) covering ${oStart} to ${oEnd}.`
@@ -5921,12 +5999,14 @@ class DoctorController {
         'Study/Conference Leave': 'studyLeave',
       };
 
+      const currentYear = Number(todayStr.slice(0, 4)) || new Date().getFullYear();
       const key = entitlementKeyMap[leaveType];
       if (key && typeof entitlements[key] === 'number') {
-        const startOfYear = new Date(today.getFullYear(), 0, 1, 0, 0, 0, 0);
-        const endOfYear = new Date(today.getFullYear(), 11, 31, 23, 59, 59, 999);
+        const startOfYear = zonedWallClockToDate(`${currentYear}-01-01`, 0, timezone);
+        const nextYearStart = zonedWallClockToDate(`${currentYear + 1}-01-01`, 0, timezone);
+        const endOfYear = new Date(nextYearStart.getTime() - 1);
         const approvedLeaves = await Leave.find({
-          doctor: doctorId,
+          $or: [{ doctor: doctorId }, { employee: doctorId }],
           leaveType: { $in: key === 'annualLeave' ? ['Annual Leave', 'Earned Leave'] : [leaveType] },
           status: 'Approved',
           startDate: { $gte: startOfYear, $lte: endOfYear },
@@ -5966,12 +6046,15 @@ class DoctorController {
       const leave = new Leave({
         leaveId,
         doctor: doctorId,
-        hospital: doctorUser?.hospital || null,
+        employee: doctorId,
+        hospital: doctorUser?.hospital || hospitalId || null,
         hospitalBranch: doctorUser?.hospitalBranch || 'MAIN-01',
         department: doctorUser?.department || 'General Medicine',
         leaveType,
         startDate: start,
         endDate: end,
+        startDateStr: sStr,
+        endDateStr: eStr,
         isHalfDay: Boolean(isHalfDay),
         halfDayType: isHalfDay ? halfDayType : 'None',
         daysCount,
@@ -5989,8 +6072,6 @@ class DoctorController {
       await leave.save();
 
       // 7. Audit log creation
-      const sStr = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
-      const eStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
       await AuditLog.create({
         user: doctorId,
         userEmail: doctorUser?.email || req.user.email,
@@ -6059,10 +6140,14 @@ class DoctorController {
         attachmentUrl,
       } = req.body;
 
+      const { hospitalScope } = await this.resolveDoctorScope(req);
       const isObjectId = mongoose.Types.ObjectId.isValid(id);
       const leave = await Leave.findOne({
-        doctor: doctorId,
-        $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }],
+        ...hospitalScope,
+        $and: [
+          { $or: [{ doctor: doctorId }, { employee: doctorId }] },
+          { $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }] },
+        ],
       });
 
       if (!leave) {
@@ -6190,10 +6275,14 @@ class DoctorController {
       const { id } = req.params;
       const { reason = 'Cancelled by doctor' } = req.body;
 
+      const { hospitalScope } = await this.resolveDoctorScope(req);
       const isObjectId = mongoose.Types.ObjectId.isValid(id);
       const leave = await Leave.findOne({
-        doctor: doctorId,
-        $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }],
+        ...hospitalScope,
+        $and: [
+          { $or: [{ doctor: doctorId }, { employee: doctorId }] },
+          { $or: isObjectId ? [{ _id: id }, { leaveId: id }] : [{ leaveId: id }] },
+        ],
       });
 
       if (!leave) {
@@ -7246,7 +7335,7 @@ class DoctorController {
         throw new ApiError(400, 'No image file uploaded or invalid image format.');
       }
 
-      const fileUrl = `/api/v1/auth/documents/${req.file.filename}`;
+      const fileUrl = await toAvatarDataUri(req.file);
 
       const user = await User.findByIdAndUpdate(
         doctorId,

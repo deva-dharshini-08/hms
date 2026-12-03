@@ -15,7 +15,6 @@ import {
   TrendingUp,
   Pill,
   AlertTriangle,
-  Printer,
   AlertCircle,
 } from 'lucide-react';
 import { pharmacyService } from '../../../services/pharmacy.service';
@@ -80,16 +79,7 @@ export default function ReportsTab({ onNavigateTab: _onNavigateTab }) {
             Dispensing metrics, revenue performance, drug utilization frequency, and expiration risk audits.
           </p>
         </div>
-        <div className="pharm-header-actions">
-          <button
-            type="button"
-            className="pharm-btn pharm-btn--secondary"
-            onClick={() => window.print()}
-          >
-            <Printer size={16} />
-            <span>Print Report</span>
-          </button>
-        </div>
+        <div className="pharm-header-actions" />
       </div>
 
       {/* ── Error Banner ── */}

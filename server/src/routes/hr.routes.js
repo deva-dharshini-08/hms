@@ -44,11 +44,13 @@ const nonPatientStaff = (req, res, next) => {
 // A. Self-service Attendance Actions (Any eligible non-patient user for self; HR/Admin for anyone)
 router.post('/attendance/check-in', nonPatientStaff, hrController.checkInAttendance.bind(hrController));
 router.post('/attendance/check-out', nonPatientStaff, hrController.checkOutAttendance.bind(hrController));
+router.post('/attendance/qr/scan', nonPatientStaff, hrController.scanAttendanceQr.bind(hrController));
 router.post('/attendance/break', nonPatientStaff, hrController.recordAttendanceBreak.bind(hrController));
 router.post('/attendance/correction-request', nonPatientStaff, hrController.requestAttendanceCorrection.bind(hrController));
 router.get('/attendance/employee/:id', nonPatientStaff, hrController.getEmployeeAttendanceHistory.bind(hrController));
 
 // B. Administrative Attendance Management (HR Admin)
+router.post('/attendance/qr/generate', hrAdmin, hrController.generateAttendanceQr.bind(hrController));
 router.get('/attendance/summary', hrAdmin, hrController.getAttendanceSummary.bind(hrController));
 router.get('/attendance/monthly-summary', hrAdmin, hrController.getMonthlyAttendanceSummary.bind(hrController));
 router.get('/attendance/analytics', hrAdmin, hrController.getAttendanceAnalytics.bind(hrController));
@@ -141,6 +143,7 @@ router.post('/payroll/:id/finalize', hrAdmin, hrController.finalizePayrollRun.bi
 router.put('/payroll/:id/finalize', hrAdmin, hrController.finalizePayrollRun.bind(hrController));
 router.post('/payroll/:id/reject', hrAdmin, hrController.rejectPayrollRun.bind(hrController));
 router.put('/payroll/:id/reject', hrAdmin, hrController.rejectPayrollRun.bind(hrController));
+router.post('/payroll/:id/correct', hrAdmin, hrController.correctPayrollRun.bind(hrController));
 
 // Payslips routes (Static /my-payslips must precede :id)
 router.get('/payslips/my-payslips', hrController.getMyPayslips.bind(hrController));

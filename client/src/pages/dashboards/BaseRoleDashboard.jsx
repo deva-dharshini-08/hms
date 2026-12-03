@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { ROLE_NAVIGATION, normalizeRoleKey } from './roleNavigation';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 import {
   ShieldCheck,
   Key,
@@ -211,6 +212,8 @@ export default function BaseRoleDashboard({ roleKey, customCards = [], quickActi
           </div>
         ) : activeTab === 'my-attendance' && normalizedKey !== 'patient' ? (
           <StaffSelfAttendanceTab />
+        ) : activeTab === 'my-payslips' && normalizedKey !== 'patient' ? (
+          <MyPayslipsTab />
         ) : customTabContent[activeTab] ? (
           customTabContent[activeTab]({ activeTab, setActiveTab })
         ) : (

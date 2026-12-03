@@ -30,7 +30,7 @@ import {
   Image,
   History,
   Download,
-  Printer,
+  // Derived Trend Bar max calculation
   RefreshCw,
   Search,
   Filter,
@@ -274,11 +274,6 @@ export default function DoctorReportsTab({ onNavigateTab, onOpenPatientRecord })
     }
   };
 
-  // Handle Print Report
-  const handlePrint = () => {
-    window.print();
-  };
-
   // Derived Trend Bar max calculation
   const maxTrendTotal = useMemo(() => {
     if (!overviewData?.trends || overviewData.trends.length === 0) return 1;
@@ -314,18 +309,7 @@ export default function DoctorReportsTab({ onNavigateTab, onOpenPatientRecord })
           </div>
         </div>
 
-        <div className="doc-reports__actions">
-          <button
-            type="button"
-            className="doc-reports__btn doc-reports__btn--outline"
-            onClick={handlePrint}
-            title="Print Friendly Clinical Summary"
-          >
-            <Printer size={15} />
-            <span>Print Report</span>
-          </button>
-
-          </div>
+        <div className="doc-reports__actions" />
       </div>
 
       {/* ── ALERTS (ERROR & SUCCESS) ── */}

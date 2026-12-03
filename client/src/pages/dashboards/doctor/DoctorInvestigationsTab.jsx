@@ -107,15 +107,15 @@ function KpiCard({ label, value, icon: Icon, iconBg, iconColor, onClick, highlig
       style={{
         background: highlight ? 'rgba(220,38,38,0.06)' : 'var(--bg-card)',
         border: highlight ? '1px solid rgba(220,38,38,0.3)' : '1px solid var(--border-color)',
-        borderRadius: 10, padding: '1rem 1.1rem', display: 'flex', alignItems: 'center', gap: '0.85rem',
-        cursor: onClick ? 'pointer' : 'default', boxShadow: 'var(--shadow-sm)',
+        borderRadius: 10, padding: '0.95rem 1.05rem', display: 'flex', alignItems: 'center', gap: '0.85rem',
+        cursor: onClick ? 'pointer' : 'default', boxShadow: 'var(--shadow-sm)', minHeight: 78, boxSizing: 'border-box',
       }}>
       <div style={{ width: 40, height: 40, borderRadius: 8, background: iconBg, color: iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <Icon size={19} />
       </div>
-      <div>
-        <div style={{ fontSize: '1.45rem', fontWeight: 700, color: highlight ? '#dc2626' : 'var(--text-primary)', lineHeight: 1 }}>{value ?? '—'}</div>
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{label}</div>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontSize: '1.4rem', fontWeight: 700, color: highlight ? '#dc2626' : 'var(--text-primary)', lineHeight: 1.1 }}>{value ?? '—'}</div>
+        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.25rem', lineHeight: 1.25 }}>{label}</div>
       </div>
     </div>
   );
@@ -793,7 +793,7 @@ export default function DoctorInvestigationsTab({ onNavigateTab, onOpenPatientRe
       )}
 
       {/* KPI Cards */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
         <KpiCard label="Total" value={summary?.combined?.total} icon={Microscope} iconBg="rgba(8,145,178,0.1)" iconColor="#0891b2" />
         <KpiCard label="Pending" value={summary?.combined?.pending} icon={Clock} iconBg="rgba(245,158,11,0.1)" iconColor="#d97706" onClick={() => { setStatusFilter('Pending'); setTypeFilter('all'); }} />
         <KpiCard label="In Progress" value={summary?.combined?.inProgress} icon={Activity} iconBg="rgba(37,99,235,0.1)" iconColor="#2563eb" />
@@ -890,7 +890,7 @@ export default function DoctorInvestigationsTab({ onNavigateTab, onOpenPatientRe
             <table className="doc-table">
               <thead>
                 <tr>
-                  <th style={{ minWidth: 90 }}>Request ID</th>
+                  <th style={{ minWidth: 125 }}>Request ID</th>
                   <th>Patient</th>
                   <th>Test / Examination</th>
                   <th style={{ minWidth: 85 }}>Type</th>
@@ -905,7 +905,7 @@ export default function DoctorInvestigationsTab({ onNavigateTab, onOpenPatientRe
                 {investigations.map((inv) => (
                   <tr key={inv.id} style={{ background: inv.isCritical && !inv.criticalAcknowledged ? 'rgba(220,38,38,0.03)' : undefined }}>
                     <td>
-                      <span style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#0891b2', fontWeight: 600 }}>
+                      <span style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: '#0891b2', fontWeight: 600, whiteSpace: 'nowrap', display: 'inline-block', lineHeight: 1.4 }}>
                         {inv.requestId || '#' + String(inv.id).slice(-6).toUpperCase()}
                       </span>
                       {inv.isCritical && !inv.criticalAcknowledged && (

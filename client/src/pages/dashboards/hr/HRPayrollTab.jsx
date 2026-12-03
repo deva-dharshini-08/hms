@@ -54,6 +54,10 @@ export default function HRPayrollTab({ user }) {
   const [deptFilter, setDeptFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [periodFilter, setPeriodFilter] = useState('');
+  const [dashMonth, setDashMonth] = useState('');
+  const [dashYear, setDashYear] = useState(String(new Date().getFullYear()));
+  const [dashDesignation, setDashDesignation] = useState('all');
+  const [dashRole, setDashRole] = useState('all');
 
   // UI States
   const [loading, setLoading] = useState(true);
@@ -79,9 +83,17 @@ export default function HRPayrollTab({ user }) {
     setLoading(true);
     try {
       if (subtab === 'dashboard') {
+        const sumParams = {};
+        if (dashYear) sumParams.year = dashYear;
+        if (dashMonth && dashYear) sumParams.month = dashMonth;
+        if (deptFilter !== 'All') sumParams.department = deptFilter;
+        if (dashDesignation !== 'all') sumParams.designation = dashDesignation;
+        if (dashRole !== 'all') sumParams.role = dashRole;
+        if (statusFilter !== 'All') sumParams.status = statusFilter.toLowerCase();
+
         const [sumRes, runsRes] = await Promise.all([
-          hrService.getPayrollSummary(),
-          hrService.getPayrollRuns({ limit: 5 }),
+          hrService.getPayrollSummary(sumParams),
+          hrService.getPayrollRuns({ limit: 5, ...(sumParams.status ? { status: sumParams.status } : {}) }),
         ]);
         setSummary(unwrapData(sumRes, null));
         const runs = unwrapData(runsRes, []);
@@ -134,7 +146,7 @@ export default function HRPayrollTab({ user }) {
     } finally {
       setLoading(false);
     }
-  }, [subtab, deptFilter, statusFilter, periodFilter, searchTerm]);
+  }, [subtab, deptFilter, statusFilter, periodFilter, searchTerm, dashMonth, dashYear, dashDesignation, dashRole]);
 
   useEffect(() => {
     fetchData();
@@ -330,6 +342,49 @@ export default function HRPayrollTab({ user }) {
           /* 1. PAYROLL DASHBOARD VIEW (8 Authoritative KPI Cards + Charts & Recent)  */
           /* ========================================================================= */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            {/* Dashboard Filters */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', background: '#f8fafc', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+              <select aria-label="Payroll Month" value={dashMonth} onChange={(e) => setDashMonth(e.target.value)} style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}>
+                <option value="">All Months</option>
+                {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, idx) => (
+                  <option key={m} value={String(idx + 1)}>{m}</option>
+                ))}
+              </select>
+              <select aria-label="Payroll Year" value={dashYear} onChange={(e) => setDashYear(e.target.value)} style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}>
+                <option value="">All Years</option>
+                {[2026, 2025, 2024].map((y) => <option key={y} value={String(y)}>{y}</option>)}
+              </select>
+              <select aria-label="Department" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}>
+                <option value="All">All Departments</option>
+                {['General Medicine','Cardiology','Dermatology','Nursing','Laboratory','Pharmacy','Radiology','HR','Administration'].map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+              <select aria-label="Employee Role" value={dashRole} onChange={(e) => setDashRole(e.target.value)} style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}>
+                <option value="all">All Roles</option>
+                {['DOCTOR','NURSE','RECEPTIONIST','LAB_TECHNICIAN','PHARMACIST','RADIOLOGIST','HR_STAFF'].map((r) => (
+                  <option key={r} value={r}>{r.replace('_', ' ')}</option>
+                ))}
+              </select>
+              <select aria-label="Payroll Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}>
+                <option value="All">All Statuses</option>
+                {['draft','pending_approval','approved','finalized','paid','rejected','cancelled'].map((s) => (
+                  <option key={s} value={s}>{s.replace('_', ' ')}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                aria-label="Designation"
+                placeholder="Designation..."
+                value={dashDesignation === 'all' ? '' : dashDesignation}
+                onChange={(e) => setDashDesignation(e.target.value || 'all')}
+                style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff', minWidth: '140px' }}
+              />
+              <span style={{ marginLeft: 'auto', fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
+                Paid: <strong style={{ color: '#15803d' }}>{summary?.paidEmployees ?? 0}</strong> • Unpaid: <strong style={{ color: '#b45309' }}>{summary?.unpaidEmployees ?? 0}</strong>
+              </span>
+            </div>
+
             {/* 8 Mandatory KPI Summary Cards */}
             <div
               style={{

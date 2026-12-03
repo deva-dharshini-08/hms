@@ -13,7 +13,9 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { doctorService } from '../../services/doctor.service';
+import { unwrapData } from '../../utils/apiResponse';
 import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
+import MyPayslipsTab from './hr/components/MyPayslipsTab';
 import {
   Calendar,
   Clock,
@@ -90,7 +92,7 @@ export default function DoctorDashboard() {
 
     try {
       const res = await doctorService.getDashboard();
-      setData(res.data?.data || res.data || {});
+      setData(unwrapData(res, {}));
     } catch (err) {
       console.error('Failed to load doctor dashboard:', err);
       setError(
@@ -114,7 +116,7 @@ export default function DoctorDashboard() {
     setLoadingPatientRecord(true);
     try {
       const res = await doctorService.getPatientDetails(patientMongoId);
-      setPatientRecordData(res.data?.data || res.data);
+      setPatientRecordData(unwrapData(res, null));
     } catch (err) {
       console.error('Failed to load patient record:', err);
     } finally {
@@ -189,11 +191,11 @@ export default function DoctorDashboard() {
     return queue.filter((item) => {
       // Status Filter
       if (queueFilter === 'waiting') {
-        if (!['Waiting', 'Checked In', 'Confirmed', 'Pending'].includes(item.status)) return false;
+        if (!['Waiting', 'Checked In', 'Confirmed', 'Pending', 'Registered'].includes(item.status)) return false;
       } else if (queueFilter === 'in-progress') {
         if (!['In-Progress', 'Consulting'].includes(item.status)) return false;
       } else if (queueFilter === 'completed') {
-        if (item.status !== 'Completed') return false;
+        if (!['Completed', 'Checked Out'].includes(item.status)) return false;
       }
 
       // Search Query
@@ -201,9 +203,10 @@ export default function DoctorDashboard() {
         const q = searchQuery.toLowerCase();
         const matchesName = (item.patientName || '').toLowerCase().includes(q);
         const matchesId = (item.patientId || '').toLowerCase().includes(q);
+        const matchesAptId = String(item.id || '').toLowerCase().includes(q);
         const matchesReason = (item.reason || '').toLowerCase().includes(q);
         const matchesToken = (item.tokenNumber || '').toLowerCase().includes(q);
-        return matchesName || matchesId || matchesReason || matchesToken;
+        return matchesName || matchesId || matchesAptId || matchesReason || matchesToken;
       }
 
       return true;
@@ -754,6 +757,8 @@ export default function DoctorDashboard() {
         />
       ) : activeTab === 'my-attendance' ? (
         <StaffSelfAttendanceTab />
+      ) : activeTab === 'my-payslips' ? (
+        <MyPayslipsTab />
       ) : activeTab === 'settings' ? (
         <DoctorSettingsTab
           onNavigateTab={handleTabChange}

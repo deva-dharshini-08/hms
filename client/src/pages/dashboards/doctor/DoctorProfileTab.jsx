@@ -82,6 +82,7 @@ export default function DoctorProfileTab({ onNavigateTab }) {
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   // ── Fetch Profile Data ──────────────────────────────────────────────
   const fetchProfile = useCallback(async (isRefresh = false) => {
@@ -281,6 +282,7 @@ export default function DoctorProfileTab({ onNavigateTab }) {
 
       const res = await doctorService.uploadAvatar(formData);
       const photoUrl = res?.profileImage || res?.data?.profileImage;
+      setAvatarLoadError(false);
 
       if (photoUrl) {
         setProfile((prev) => ({
@@ -385,11 +387,12 @@ export default function DoctorProfileTab({ onNavigateTab }) {
       <div className="doc-profile__hero-card">
         <div className="doc-profile__hero-main">
           <div className="doc-profile__avatar-container">
-            {personal.profileImage ? (
+            {personal.profileImage && !avatarLoadError ? (
               <img
                 src={personal.profileImage}
                 alt={personal.fullName}
                 className="doc-profile__avatar-img"
+                onError={() => setAvatarLoadError(true)}
               />
             ) : (
               <div className="doc-profile__avatar-fallback">{initials}</div>

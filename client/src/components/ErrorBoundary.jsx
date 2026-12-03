@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
+import { isChunkLoadError } from '../utils/lazyWithRetry';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -13,6 +14,16 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('Unhandled UI exception captured by ErrorBoundary:', error, errorInfo);
+    if (isChunkLoadError(error)) {
+      try {
+        if (sessionStorage.getItem('hms_chunk_reload') !== '1') {
+          sessionStorage.setItem('hms_chunk_reload', '1');
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
   }
 
   handleReload = () => {
@@ -72,7 +83,7 @@ export class ErrorBoundary extends React.Component {
               color: 'var(--text-primary, #0f172a)',
               marginBottom: '0.5rem'
             }}>
-              Something Went Wrong
+              {isChunkLoadError(this.state.error) ? 'New App Version Available' : 'Something Went Wrong'}
             </h2>
 
             <p style={{
@@ -81,7 +92,9 @@ export class ErrorBoundary extends React.Component {
               marginBottom: '1.5rem',
               lineHeight: 1.5
             }}>
-              An unexpected application error occurred while rendering this view. You can reload the page or reset your active session.
+              {isChunkLoadError(this.state.error)
+                ? 'A newer version of HMS was deployed. Click Reload Page to load the latest modules.'
+                : 'An unexpected application error occurred while rendering this view. You can reload the page or reset your active session.'}
             </p>
 
             {this.state.error && (

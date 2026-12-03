@@ -12,7 +12,6 @@ import {
   FileCheck,
   Search,
   RefreshCw,
-  Printer,
   Eye,
   AlertCircle,
   X,
@@ -56,10 +55,6 @@ export default function ImagingReportsTab({ activeReport, _onNavigateTab }) {
   useEffect(() => {
     fetchReports();
   }, [fetchReports]);
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   return (
     <div className="lab-container">
@@ -230,10 +225,6 @@ export default function ImagingReportsTab({ activeReport, _onNavigateTab }) {
                 <span className="font-mono text-xs">{viewReport.reportNumber || viewReport.accessionNumber}</span>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className="lab-btn lab-btn-secondary" onClick={handlePrint}>
-                  <Printer size={15} />
-                  <span>Print Report</span>
-                </button>
                 <button className="lab-btn lab-btn-secondary" onClick={() => setViewReport(null)}>
                   <X size={15} />
                   <span>Close</span>

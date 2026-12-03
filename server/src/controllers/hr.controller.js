@@ -31,6 +31,7 @@ const Role = require('../models/Role');
 const Leave = require('../models/Leave');
 const LeaveBalance = require('../models/LeaveBalance');
 const Attendance = require('../models/Attendance');
+const AttendanceQrToken = require('../models/AttendanceQrToken');
 const Shift = require('../models/Shift');
 const Roster = require('../models/Roster');
 const ShiftAssignment = require('../models/ShiftAssignment');
@@ -43,6 +44,15 @@ const HospitalSetting = require('../models/HospitalSetting');
 const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
 const ApiResponse = require('../utils/ApiResponse');
+const {
+  generateQrNonce,
+  createSignedAttendanceQr,
+  verifySignedAttendanceQr,
+} = require('../utils/attendanceQrToken');
+const {
+  calculateEmployeePayrollBreakdown,
+  maskBankAccount,
+} = require('../utils/payrollHelpers');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const hrReportService = require('../services/hrReport.service');
@@ -2535,8 +2545,9 @@ class HRController {
         throw new ApiError(403, 'Access denied: Employee belongs to a different hospital.');
       }
 
-      const timezone = ctx.hospitalSetting?.timezone || 'UTC';
-      const checkInDate = checkInTime ? new Date(checkInTime) : new Date();
+      const timezone = ctx.hospitalSetting?.timezone || 'Asia/Kolkata';
+      // Enforce server-generated timestamp for self-service check-in (prevent client timestamp manipulation)
+      const checkInDate = ctx.isHR && checkInTime ? new Date(checkInTime) : new Date();
       if (Number.isNaN(checkInDate.getTime())) {
         throw new ApiError(400, 'Invalid check-in timestamp.');
       }
@@ -2676,6 +2687,156 @@ class HRController {
   }
 
   /**
+   * POST /api/v1/hr/attendance/qr/generate
+   * Generate a short-lived, cryptographically signed, single-use hospital attendance QR token.
+   * Restricted to HR_STAFF, HOSPITAL_ADMIN, and SUPER_ADMIN.
+   */
+  async generateAttendanceQr(req, res, next) {
+    try {
+      const ctx = await this._resolveContext(req);
+      if (!ctx.isHR) {
+        throw new ApiError(403, 'Access denied: Only HR or Hospital Admin can generate attendance QR codes.');
+      }
+
+      const targetHospitalId = (ctx.isSuperAdmin && req.body?.hospitalId) ? req.body.hospitalId : ctx.hospitalId;
+      if (!targetHospitalId) {
+        throw new ApiError(400, 'Hospital context is required to generate an attendance QR code.');
+      }
+
+      const hospitalDoc = await HospitalSetting.findById(targetHospitalId).select('hospitalName name timezone').lean();
+      if (!hospitalDoc) {
+        throw new ApiError(404, 'Hospital configuration not found.');
+      }
+
+      const requestedTtl = Number(req.body?.ttlSeconds) || 45;
+      const ttlSeconds = Math.min(60, Math.max(30, requestedTtl));
+      const requestedAction = ['any', 'check_in', 'check_out'].includes(req.body?.action)
+        ? req.body.action
+        : 'any';
+
+      const nonce = generateQrNonce();
+      const signed = createSignedAttendanceQr({
+        hospitalId: targetHospitalId,
+        nonce,
+        ttlSeconds,
+        action: requestedAction,
+      });
+
+      await AttendanceQrToken.create({
+        nonce: signed.nonce,
+        hospital: targetHospitalId,
+        issuedBy: req.user._id,
+        action: requestedAction,
+        expiresAt: signed.expiresAt,
+      });
+
+      await AuditLog.create({
+        user: req.user?._id,
+        userEmail: req.user?.email || 'system@hospital.org',
+        userRole: (req.user?.roleName || req.user?.role || 'HR_STAFF').toString().toUpperCase(),
+        action: 'GENERATE_ATTENDANCE_QR',
+        module: 'attendance',
+        resourceId: signed.nonce,
+        hospital: targetHospitalId,
+        status: 'SUCCESS',
+        details: {
+          expiresAt: signed.expiresAt,
+          ttlSeconds: signed.expiresInSeconds,
+          action: requestedAction,
+        },
+      });
+
+      return ApiResponse.success(res, 'Hospital attendance QR generated successfully', {
+        token: signed.token,
+        expiresAt: signed.expiresAt,
+        expiresInSeconds: signed.expiresInSeconds,
+        hospitalId: String(targetHospitalId),
+        hospitalName: hospitalDoc.hospitalName || hospitalDoc.name || 'Hospital',
+        action: requestedAction,
+      });
+    } catch (err) {
+      logger.error('HR generateAttendanceQr error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/attendance/qr/scan
+   * Verify a scanned hospital QR token and record server-timestamped check-in or check-out.
+   */
+  async scanAttendanceQr(req, res, next) {
+    try {
+      const { qrToken, action = 'check_in', notes = '' } = req.body || {};
+      const callerRole = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+      if (callerRole === 'PATIENT') {
+        throw new ApiError(403, 'Access denied: Patient accounts cannot access staff attendance.');
+      }
+
+      if (!['check_in', 'check_out'].includes(action)) {
+        throw new ApiError(400, "Invalid QR attendance action. Must be 'check_in' or 'check_out'.");
+      }
+
+      const emp = await User.findById(req.user?._id).select('hospital hospitalId isActive status roleName');
+      if (!emp || !emp.isActive || emp.status === 'inactive' || emp.roleName === 'PATIENT') {
+        throw new ApiError(404, 'Active eligible staff account not found.');
+      }
+
+      const decoded = verifySignedAttendanceQr(qrToken);
+      if (decoded.action !== 'any' && decoded.action !== action) {
+        throw new ApiError(400, `This QR code is only valid for ${decoded.action.replace('_', '-')}.`);
+      }
+
+      const empHospitalId = (emp.hospital || emp.hospitalId)?.toString();
+      if (empHospitalId && empHospitalId !== decoded.hospitalId) {
+        throw new ApiError(403, 'Cross-hospital QR attendance is not permitted.');
+      }
+
+      // Atomically consume single-use nonce to prevent replay attacks
+      const consumed = await AttendanceQrToken.findOneAndUpdate(
+        {
+          nonce: decoded.nonce,
+          hospital: decoded.hospitalId,
+          usedAt: null,
+          expiresAt: { $gt: new Date() },
+        },
+        {
+          $set: {
+            usedAt: new Date(),
+            usedBy: emp._id,
+            usedAction: action,
+          },
+        },
+        { new: true }
+      );
+
+      if (!consumed) {
+        throw new ApiError(409, 'Attendance QR code has already been used or has expired. Please scan a new QR code.');
+      }
+
+      const sanitizedReq = {
+        user: req.user,
+        ip: req.ip,
+        headers: req.headers,
+        body: {
+          notes: typeof notes === 'string' ? notes : '',
+          checkInSource: 'qr_scan',
+          checkOutSource: 'qr_scan',
+          checkInIp: req.ip || '',
+          checkOutIp: req.ip || '',
+        },
+      };
+
+      if (action === 'check_in') {
+        return this.checkInAttendance(sanitizedReq, res, next);
+      }
+      return this.checkOutAttendance(sanitizedReq, res, next);
+    } catch (err) {
+      logger.error('HR scanAttendanceQr error:', err);
+      return next(err);
+    }
+  }
+
+  /**
    * POST /api/v1/hr/attendance/check-out
    * Staff Check-Out event with working duration, breaks deduction, early departure, and status calculation
    */
@@ -2728,7 +2889,7 @@ class HRController {
         throw new ApiError(400, 'Duplicate checkout is prevented. This attendance record already has a recorded check-out.');
       }
 
-      const checkOutDate = checkOutTime ? new Date(checkOutTime) : new Date();
+      const checkOutDate = ctx.isHR && checkOutTime ? new Date(checkOutTime) : new Date();
       if (Number.isNaN(checkOutDate.getTime())) {
         throw new ApiError(400, 'Invalid checkout timestamp.');
       }
@@ -6634,28 +6795,55 @@ class HRController {
         throw new ApiError(403, 'Unauthorized: You do not have permission to view payroll summary.');
       }
 
-      const { period, department = 'all', branch = 'all' } = req.query;
+      const {
+        period,
+        month,
+        year,
+        department = 'all',
+        designation = 'all',
+        role = 'all',
+        status = 'all',
+        branch = 'all',
+      } = req.query;
 
-      const filter = {};
-      if (ctx.hospitalId) filter.hospital = ctx.hospitalId;
-      if (branch && branch !== 'all') filter.hospitalBranch = branch;
-      if (department && department !== 'all') filter.department = new RegExp(`^${department.trim()}$`, 'i');
+      const resolvedPeriod = period || (year && month ? `${year}-${String(month).padStart(2, '0')}` : null);
 
-      const [totalEmployees, eligibleEmployees, allRuns, pendingPayslips] = await Promise.all([
-        User.countDocuments({
-          ...filter,
-          roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
-          isActive: { $ne: false },
-        }),
-        SalaryStructure.countDocuments({
-          ...filter,
-          isActive: true,
-        }),
-        Payroll.find(filter).sort({ period: -1 }).lean(),
-        Payslip.countDocuments({
-          ...filter,
-          paymentStatus: { $ne: 'paid' },
-        }),
+      const empFilter = {
+        roleName: { $nin: ['PATIENT', 'SUPER_ADMIN'] },
+        isActive: { $ne: false },
+      };
+      if (ctx.hospitalId) empFilter.hospital = ctx.hospitalId;
+      if (branch && branch !== 'all') empFilter.hospitalBranch = branch;
+      if (department && department !== 'all') empFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+      if (designation && designation !== 'all') empFilter.designation = new RegExp(`^${designation.trim()}$`, 'i');
+      if (role && role !== 'all') empFilter.roleName = role.trim().toUpperCase();
+
+      const structFilter = {};
+      if (ctx.hospitalId) structFilter.hospital = ctx.hospitalId;
+      if (branch && branch !== 'all') structFilter.hospitalBranch = branch;
+      if (department && department !== 'all') structFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+      if (designation && designation !== 'all') structFilter.designation = new RegExp(`^${designation.trim()}$`, 'i');
+      structFilter.isActive = true;
+
+      const runFilter = {};
+      if (ctx.hospitalId) runFilter.hospital = ctx.hospitalId;
+      if (branch && branch !== 'all') runFilter.hospitalBranch = branch;
+      if (department && department !== 'all') runFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+      if (resolvedPeriod) runFilter.period = resolvedPeriod;
+      if (status && status !== 'all') runFilter.status = status.toLowerCase();
+
+      const payslipFilter = {};
+      if (ctx.hospitalId) payslipFilter.hospital = ctx.hospitalId;
+      if (branch && branch !== 'all') payslipFilter.hospitalBranch = branch;
+      if (department && department !== 'all') payslipFilter.department = new RegExp(`^${department.trim()}$`, 'i');
+      if (resolvedPeriod) payslipFilter.period = resolvedPeriod;
+
+      const [totalEmployees, eligibleEmployees, allRuns, paidEmployees, unpaidEmployees] = await Promise.all([
+        User.countDocuments(empFilter),
+        SalaryStructure.countDocuments(structFilter),
+        Payroll.find(runFilter).sort({ period: -1 }).lean(),
+        Payslip.countDocuments({ ...payslipFilter, paymentStatus: 'paid' }),
+        Payslip.countDocuments({ ...payslipFilter, paymentStatus: { $ne: 'paid' } }),
       ]);
 
       let totalGross = 0;
@@ -6674,12 +6862,11 @@ class HRController {
         statusMap[s] = (statusMap[s] || 0) + 1;
 
         if (s === 'pending_approval') pendingApproval++;
-        if (['processed', 'approved', 'finalized', 'paid'].includes(s)) {
+        if (['processed', 'approved', 'finalized', 'paid', 'partially_paid'].includes(s)) {
           processed++;
         }
 
-        // Aggregate monetary totals (exclude cancelled runs)
-        if (s !== 'cancelled') {
+        if (!['cancelled', 'rejected'].includes(s)) {
           totalGross += Number(r.totalGross || 0);
           totalDeductions += Number(r.totalDeductions || 0);
           totalNet += Number(r.totalNet || 0);
@@ -6692,8 +6879,12 @@ class HRController {
       });
 
       const summary = {
+        period: resolvedPeriod,
         totalEmployees,
         eligibleEmployees,
+        paidEmployees,
+        unpaidEmployees,
+        payrollStatus: allRuns[0]?.status || 'not_started',
         totalGross: parseFloat(totalGross.toFixed(2)),
         totalDeductions: parseFloat(totalDeductions.toFixed(2)),
         totalNet: parseFloat(totalNet.toFixed(2)),
@@ -6701,7 +6892,7 @@ class HRController {
         totalRemaining: Math.max(0, parseFloat(totalRemaining.toFixed(2))),
         pendingApproval,
         processed,
-        paymentsPending: pendingPayslips,
+        paymentsPending: unpaidEmployees,
         statusBreakdown: Object.keys(statusMap).map((k) => ({ status: k, count: statusMap[k] })),
         departmentSummary: Object.keys(deptMap).map((k) => ({ department: k, totalNet: parseFloat(deptMap[k].toFixed(2)) })),
         recentRuns: allRuns.slice(0, 5),
@@ -6757,7 +6948,7 @@ class HRController {
       }
 
       const employees = await User.find(empFilter)
-        .select('_id firstName lastName email department designation employeeId hospitalBranch')
+        .select('_id firstName lastName email department designation employeeId hospitalBranch joiningDate terminationDate resignationDate')
         .sort({ department: 1, lastName: 1 })
         .lean();
 
@@ -6767,101 +6958,74 @@ class HRController {
       let previewNet = 0;
       const previewItems = [];
       const warnings = [];
+      const unconfiguredEmployees = [];
 
       for (const emp of employees) {
-        const struct = await SalaryStructure.findOne({ employee: emp._id, isActive: true }).lean();
-        const hasCustomStructure = !!struct;
-        if (!hasCustomStructure) {
-          warnings.push(`Employee ${emp.firstName} ${emp.lastName} (${emp.employeeId || 'ID'}) has no configured salary structure. Standard baseline applied.`);
+        const struct = await SalaryStructure.findOne({
+          employee: emp._id,
+          ...(ctx.hospitalId ? { hospital: ctx.hospitalId } : {}),
+          isActive: true,
+        }).lean();
+
+        if (!struct) {
+          warnings.push(`Employee ${emp.firstName} ${emp.lastName} (${emp.employeeId || 'ID'}) has no active salary configuration and was skipped.`);
+          unconfiguredEmployees.push({
+            _id: emp._id,
+            employeeId: emp.employeeId,
+            name: `${emp.firstName} ${emp.lastName || ''}`.trim(),
+            department: emp.department,
+          });
+          continue;
         }
 
-        const baseSalary = struct?.baseSalary || 4500;
-        const allowances = struct?.allowances || [{ name: 'Medical & Standard Allowance', amount: 500, type: 'fixed' }];
-        const deductions = struct?.deductions || [{ name: 'Statutory Health & Tax', amount: 250, type: 'fixed' }];
-        const employerContributions = struct?.employerContributions || [];
+        const [attRecords, leaves] = await Promise.all([
+          Attendance.find({
+            employee: emp._id,
+            dateStr: { $gte: startDateStr, $lte: endDateStr },
+          }).lean(),
+          Leave.find({
+            $or: [{ employee: emp._id }, { doctor: emp._id }],
+            status: 'Approved',
+            startDate: { $lte: endDate },
+            endDate: { $gte: startDate },
+          }).lean(),
+        ]);
 
-        // 1. Attendance Integration: query verified attendance records
-        const attRecords = await Attendance.find({
-          employee: emp._id,
-          dateStr: { $gte: startDateStr, $lte: endDateStr },
-        }).lean();
-
-        const { presentDays, totalHours, overtimeHours } = summarizeAttendanceForPayroll(attRecords);
-
-        // 2. Leave Integration: query approved leave records
-        const leaves = await Leave.find({
-          $or: [{ employee: emp._id }, { doctor: emp._id }],
-          status: 'Approved',
-          startDate: { $lte: endDate },
-          endDate: { $gte: startDate },
-        }).lean();
-
-        let paidLeaveDays = 0;
-        let unpaidLeaveDays = 0;
-
-        leaves.forEach((lv) => {
-          const lDays = Number(lv.daysCount) || 1;
-          if (lv.isPaid === false || (lv.leaveType && lv.leaveType.toLowerCase().includes('unpaid'))) {
-            unpaidLeaveDays += lDays;
-          } else {
-            paidLeaveDays += lDays;
-          }
+        const calc = calculateEmployeePayrollBreakdown({
+          employee: emp,
+          salaryStructure: struct,
+          attendanceRecords: attRecords,
+          approvedLeaves: leaves,
+          totalWorkingDays,
+          startDate,
+          endDate,
+          hrSetting: hrConf,
         });
 
-        // 3. Financial calculations
-        let allowTotal = 0;
-        allowances.forEach((a) => {
-          if (a.type === 'percentage') {
-            allowTotal += (baseSalary * (a.amount || 0)) / 100;
-          } else {
-            allowTotal += Number(a.amount || 0);
-          }
-        });
-
-        // Overtime compensation: (base / (workingDays * 8)) * 1.5 per overtime hour
-        const hourlyRate = (baseSalary / (totalWorkingDays * 8)) * 1.5;
-        const overtimePay = Math.round(hourlyRate * overtimeHours * 100) / 100;
-
-        const grossSalary = Math.round((baseSalary + allowTotal + overtimePay) * 100) / 100;
-
-        let deductTotal = 0;
-        deductions.forEach((d) => {
-          if (d.type === 'percentage') {
-            deductTotal += (grossSalary * (d.amount || 0)) / 100;
-          } else {
-            deductTotal += Number(d.amount || 0);
-          }
-        });
-
-        // Unpaid leave deduction: (base / workingDays) * unpaidLeaveDays
-        const dailyRate = baseSalary / totalWorkingDays;
-        const unpaidLeaveDeduction = Math.round(dailyRate * unpaidLeaveDays * 100) / 100;
-        const finalDeductions = Math.round((deductTotal + unpaidLeaveDeduction) * 100) / 100;
-        const netSalary = Math.max(0, Math.round((grossSalary - finalDeductions) * 100) / 100);
-
-        previewGross += grossSalary;
-        previewAllowances += allowTotal;
-        previewDeductions += finalDeductions;
-        previewNet += netSalary;
+        previewGross += calc.grossSalary;
+        previewAllowances += calc.totalAllowances;
+        previewDeductions += calc.totalDeductions;
+        previewNet += calc.netSalary;
 
         previewItems.push({
           employee: emp,
-          hasCustomStructure,
-          baseSalary,
-          allowances,
-          deductions,
-          employerContributions,
-          workingDays: totalWorkingDays,
-          presentDays,
-          paidLeaveDays,
-          unpaidLeaveDays,
-          overtimeHours,
-          overtimePay,
-          unpaidLeaveDeduction,
-          grossSalary,
-          totalDeductions: finalDeductions,
-          netSalary,
-          bankAccount: struct?.bankAccount || {},
+          hasCustomStructure: true,
+          baseSalary: calc.baseSalary,
+          allowances: calc.itemizedAllowances,
+          deductions: calc.itemizedDeductions,
+          employerContributions: struct.employerContributions || [],
+          workingDays: calc.attendanceSummary.workingDays,
+          presentDays: calc.attendanceSummary.presentDays,
+          paidLeaveDays: calc.attendanceSummary.paidLeaveDays,
+          unpaidLeaveDays: calc.attendanceSummary.unpaidLeaveDays,
+          overtimeHours: calc.attendanceSummary.overtimeHours,
+          overtimePay: calc.overtimePay,
+          unpaidLeaveDeduction: calc.attendanceSummary.unpaidLeaveDeduction,
+          prorationFactor: calc.prorationFactor,
+          grossSalary: calc.grossSalary,
+          totalDeductions: calc.totalDeductions,
+          netSalary: calc.netSalary,
+          bankAccount: maskBankAccount(struct.bankAccount),
         });
       }
 
@@ -6869,7 +7033,8 @@ class HRController {
         period,
         department,
         totalWorkingDays,
-        totalEmployees: employees.length,
+        totalEmployees: previewItems.length,
+        unconfiguredEmployees,
         totalGross: parseFloat(previewGross.toFixed(2)),
         totalAllowances: parseFloat(previewAllowances.toFixed(2)),
         totalDeductions: parseFloat(previewDeductions.toFixed(2)),
@@ -7011,7 +7176,7 @@ class HRController {
       }
 
       const employees = await User.find(empFilter)
-        .select('_id firstName lastName email department designation employeeId hospitalBranch')
+        .select('_id firstName lastName email department designation employeeId hospitalBranch joiningDate terminationDate resignationDate')
         .lean();
 
       // Find or create payroll document
@@ -7046,80 +7211,43 @@ class HRController {
       let payslipsCreated = 0;
 
       for (const emp of employees) {
-        const struct = await SalaryStructure.findOne({ employee: emp._id, isActive: true }).lean();
-        const baseSalary = struct?.baseSalary || 4500;
-        const allowances = struct?.allowances || [{ name: 'Medical & Standard Allowance', amount: 500, type: 'fixed' }];
-        const deductions = struct?.deductions || [{ name: 'Statutory Health & Tax', amount: 250, type: 'fixed' }];
-        const employerContributions = struct?.employerContributions || [];
-
-        // Attendance records
-        const attRecords = await Attendance.find({
+        const struct = await SalaryStructure.findOne({
           employee: emp._id,
-          dateStr: { $gte: startDateStr, $lte: endDateStr },
+          ...(ctx.hospitalId ? { hospital: ctx.hospitalId } : {}),
+          isActive: true,
         }).lean();
-
-        const { presentDays, totalHours, overtimeHours } = summarizeAttendanceForPayroll(attRecords);
-
-        // Leave records (approved only)
-        const leaves = await Leave.find({
-          $or: [{ employee: emp._id }, { doctor: emp._id }],
-          status: 'Approved',
-          startDate: { $lte: endDate },
-          endDate: { $gte: startDate },
-        }).lean();
-
-        let paidLeaveDays = 0;
-        let unpaidLeaveDays = 0;
-        leaves.forEach((lv) => {
-          const lDays = Number(lv.daysCount) || 1;
-          if (lv.isPaid === false || (lv.leaveType && lv.leaveType.toLowerCase().includes('unpaid'))) {
-            unpaidLeaveDays += lDays;
-          } else {
-            paidLeaveDays += lDays;
-          }
-        });
-
-        let allowTotal = 0;
-        const itemizedAllowances = [];
-        allowances.forEach((a) => {
-          const amt = a.type === 'percentage' ? (baseSalary * (a.amount || 0)) / 100 : Number(a.amount || 0);
-          allowTotal += amt;
-          itemizedAllowances.push({ name: a.name, amount: amt });
-        });
-
-        // Overtime compensation
-        const hourlyRate = (baseSalary / (totalWorkingDays * 8)) * 1.5;
-        const overtimePay = Math.round(hourlyRate * overtimeHours * 100) / 100;
-        if (overtimePay > 0) {
-          itemizedAllowances.push({ name: `Approved Overtime (${overtimeHours} hrs)`, amount: overtimePay });
-          allowTotal += overtimePay;
+        if (!struct) {
+          continue;
         }
 
-        const grossSalary = Math.round((baseSalary + allowTotal) * 100) / 100;
+        const [attRecords, leaves] = await Promise.all([
+          Attendance.find({
+            employee: emp._id,
+            dateStr: { $gte: startDateStr, $lte: endDateStr },
+          }).lean(),
+          Leave.find({
+            $or: [{ employee: emp._id }, { doctor: emp._id }],
+            status: 'Approved',
+            startDate: { $lte: endDate },
+            endDate: { $gte: startDate },
+          }).lean(),
+        ]);
 
-        let deductTotal = 0;
-        const itemizedDeductions = [];
-        deductions.forEach((d) => {
-          const amt = d.type === 'percentage' ? (grossSalary * (d.amount || 0)) / 100 : Number(d.amount || 0);
-          deductTotal += amt;
-          itemizedDeductions.push({ name: d.name, amount: amt });
+        const calc = calculateEmployeePayrollBreakdown({
+          employee: emp,
+          salaryStructure: struct,
+          attendanceRecords: attRecords,
+          approvedLeaves: leaves,
+          totalWorkingDays,
+          startDate,
+          endDate,
+          hrSetting: hrConf,
         });
 
-        // Unpaid leave deduction
-        const dailyRate = baseSalary / totalWorkingDays;
-        const unpaidLeaveDeduction = Math.round(dailyRate * unpaidLeaveDays * 100) / 100;
-        if (unpaidLeaveDeduction > 0) {
-          itemizedDeductions.push({ name: `Unpaid Leave (${unpaidLeaveDays} days)`, amount: unpaidLeaveDeduction });
-          deductTotal += unpaidLeaveDeduction;
-        }
-
-        const finalDeductions = Math.round(deductTotal * 100) / 100;
-        const netSalary = Math.max(0, Math.round((grossSalary - finalDeductions) * 100) / 100);
-
-        totalGross += grossSalary;
-        totalAllowances += allowTotal;
-        totalDeductions += finalDeductions;
-        totalNet += netSalary;
+        totalGross += calc.grossSalary;
+        totalAllowances += calc.totalAllowances;
+        totalDeductions += calc.totalDeductions;
+        totalNet += calc.netSalary;
 
         const pslId = `PSL-${period}-${String(emp._id).slice(-4).toUpperCase()}`;
 
@@ -7136,28 +7264,19 @@ class HRController {
               designation: emp.designation || 'Staff Member',
               period,
               periodName,
-              baseSalary,
-              allowances: itemizedAllowances,
-              deductions: itemizedDeductions,
-              employerContributions,
-              grossSalary,
-              netSalary,
+              baseSalary: calc.baseSalary,
+              allowances: calc.itemizedAllowances,
+              deductions: calc.itemizedDeductions,
+              employerContributions: struct.employerContributions || [],
+              grossSalary: calc.grossSalary,
+              netSalary: calc.netSalary,
               amountPaid: 0,
-              remainingAmount: netSalary,
+              remainingAmount: calc.netSalary,
               paymentStatus: 'pending',
               generatedAt: new Date(),
-              bankDetails: struct?.bankAccount || {},
-              taxId: struct?.taxId || '',
-              attendanceSummary: {
-                workingDays: totalWorkingDays,
-                presentDays,
-                paidLeaveDays,
-                unpaidLeaveDays,
-                payableDays: Math.max(0, totalWorkingDays - unpaidLeaveDays),
-                totalHours: parseFloat(totalHours.toFixed(2)),
-                overtimeHours: parseFloat(overtimeHours.toFixed(2)),
-                unpaidLeaveDeduction,
-              },
+              bankDetails: maskBankAccount(struct.bankAccount),
+              taxId: struct.taxId || '',
+              attendanceSummary: calc.attendanceSummary,
             },
           },
           { upsert: true }
@@ -7165,7 +7284,11 @@ class HRController {
         payslipsCreated++;
       }
 
-      payrollRun.totalEmployees = employees.length;
+      if (payslipsCreated === 0) {
+        throw new ApiError(400, 'No eligible employees with configured salary structures found for this payroll period.');
+      }
+
+      payrollRun.totalEmployees = payslipsCreated;
       payrollRun.totalGross = parseFloat(totalGross.toFixed(2));
       payrollRun.totalAllowances = parseFloat(totalAllowances.toFixed(2));
       payrollRun.totalDeductions = parseFloat(totalDeductions.toFixed(2));
@@ -7260,6 +7383,9 @@ class HRController {
       const { remarks = '' } = req.body;
       const payroll = await Payroll.findById(id);
       if (!payroll) throw new ApiError(404, 'Payroll run not found.');
+      if (!ctx.isSuperAdmin && ctx.hospitalId && payroll.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Unauthorized: Cross-hospital payroll approval is not permitted.');
+      }
 
       if (payroll.status !== 'pending_approval') {
         throw new ApiError(400, `Cannot approve payroll with status '${payroll.status}'. Must be pending_approval.`);
@@ -7313,6 +7439,9 @@ class HRController {
       const { id } = req.params;
       const payroll = await Payroll.findById(id);
       if (!payroll) throw new ApiError(404, 'Payroll run not found.');
+      if (!ctx.isSuperAdmin && ctx.hospitalId && payroll.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Unauthorized: Cross-hospital payroll finalization is not permitted.');
+      }
 
       if (payroll.status !== 'approved') {
         throw new ApiError(400, `Cannot finalize payroll with status '${payroll.status}'. Must be approved first.`);
@@ -7372,11 +7501,14 @@ class HRController {
 
       const payroll = await Payroll.findById(id);
       if (!payroll) throw new ApiError(404, 'Payroll run not found.');
+      if (!ctx.isSuperAdmin && ctx.hospitalId && payroll.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Unauthorized: Cross-hospital payroll rejection is not permitted.');
+      }
 
-      payroll.status = 'draft';
+      payroll.status = 'rejected';
       payroll.rejectionRemarks = remarks.trim();
       payroll.statusHistory.push({
-        status: 'draft',
+        status: 'rejected',
         actionBy: req.user?._id,
         actionAt: new Date(),
         remarks: `Rejected: ${remarks.trim()}`,
@@ -7394,9 +7526,79 @@ class HRController {
         details: { payrollId: payroll.payrollId, period: payroll.period, remarks },
       });
 
-      return ApiResponse.success(res, 'Payroll returned to draft for corrections', payroll);
+      return ApiResponse.success(res, 'Payroll rejected with remarks', payroll);
     } catch (err) {
       logger.error('HR rejectPayrollRun error:', err);
+      return next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/hr/payroll/:id/correct
+   * Documented correction workflow for Approved/Finalized Payroll Runs
+   */
+  async correctPayrollRun(req, res, next) {
+    try {
+      const ctx = await this._resolveContext(req);
+      if (!ctx.canAccessPayroll) {
+        throw new ApiError(403, 'Unauthorized: You do not have permission to correct payroll.');
+      }
+
+      const { id } = req.params;
+      const { reason = '', adjustmentAmount = 0 } = req.body || {};
+      if (!reason || reason.trim().length < 5) {
+        throw new ApiError(400, 'A detailed correction reason (minimum 5 characters) is required.');
+      }
+
+      const payroll = await Payroll.findById(id);
+      if (!payroll) throw new ApiError(404, 'Payroll run not found.');
+      if (!ctx.isSuperAdmin && ctx.hospitalId && payroll.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Unauthorized: Cross-hospital payroll correction is not permitted.');
+      }
+
+      if (!['approved', 'finalized', 'processed', 'partially_paid'].includes(payroll.status)) {
+        throw new ApiError(400, `Documented correction applies only to approved/finalized payrolls (current status: '${payroll.status}').`);
+      }
+
+      const adj = Number(adjustmentAmount) || 0;
+      const prevNet = Number(payroll.totalNet || 0);
+      const nextNet = Math.max(0, Math.round((prevNet + adj) * 100) / 100);
+      const paidSoFar = Number(payroll.totalPaid || 0);
+
+      payroll.correctionHistory = payroll.correctionHistory || [];
+      payroll.correctionHistory.push({
+        reason: reason.trim(),
+        adjustmentAmount: adj,
+        previousTotalNet: prevNet,
+        newTotalNet: nextNet,
+        correctedBy: req.user?._id,
+        correctedAt: new Date(),
+      });
+      payroll.totalNet = nextNet;
+      payroll.totalRemaining = Math.max(0, Math.round((nextNet - paidSoFar) * 100) / 100);
+      payroll.statusHistory.push({
+        status: payroll.status,
+        actionBy: req.user?._id,
+        actionAt: new Date(),
+        remarks: `Documented correction (${adj >= 0 ? '+' : ''}${adj}): ${reason.trim()}`,
+      });
+
+      await payroll.save();
+
+      await AuditLog.create({
+        user: req.user?._id,
+        userEmail: req.user?.email || 'hr@hospital.org',
+        action: 'CORRECT_PAYROLL',
+        module: 'hr',
+        resourceId: payroll.payrollId,
+        hospital: payroll.hospital,
+        status: 'SUCCESS',
+        details: { payrollId: payroll.payrollId, adjustmentAmount: adj, previousTotalNet: prevNet, newTotalNet: nextNet, reason: reason.trim() },
+      });
+
+      return ApiResponse.success(res, 'Payroll correction recorded with audit trail', payroll);
+    } catch (err) {
+      logger.error('HR correctPayrollRun error:', err);
       return next(err);
     }
   }
@@ -7434,6 +7636,23 @@ class HRController {
 
       if (!payslip) {
         throw new ApiError(404, 'Payslip not found.');
+      }
+      if (!ctx.isSuperAdmin && ctx.hospitalId && payslip.hospital?.toString() !== ctx.hospitalId.toString()) {
+        throw new ApiError(403, 'Unauthorized: Cross-hospital salary payment is not permitted.');
+      }
+
+      if (payslip.payroll) {
+        const parentPayroll = await Payroll.findById(payslip.payroll).select('status').lean();
+        if (parentPayroll && !['approved', 'finalized', 'processed', 'partially_paid', 'paid'].includes(parentPayroll.status)) {
+          throw new ApiError(400, `Cannot record payment for unapproved payroll (status: '${parentPayroll.status}').`);
+        }
+      }
+
+      const duplicateRef = (payslip.paymentHistory || []).some(
+        (p) => p.paymentReference && p.paymentReference.trim().toLowerCase() === paymentReference.trim().toLowerCase()
+      );
+      if (duplicateRef) {
+        throw new ApiError(409, 'Duplicate payment reference detected for this payslip.');
       }
 
       if (payslip.paymentStatus === 'paid' && payslip.remainingAmount <= 0) {
@@ -7630,17 +7849,33 @@ class HRController {
       const employeeId = req.user?._id;
       if (!employeeId) throw new ApiError(401, 'Authentication required.');
 
-      const payslips = await Payslip.find({
-        employee: employeeId,
-      })
+      const { month, year, period } = req.query || {};
+      const filter = { employee: employeeId };
+      if (req.user?.hospital || req.user?.hospitalId) {
+        filter.hospital = req.user.hospital || req.user.hospitalId;
+      }
+      if (period && /^\d{4}-\d{2}$/.test(period)) {
+        filter.period = period;
+      } else if (year && month) {
+        filter.period = `${year}-${String(month).padStart(2, '0')}`;
+      } else if (year) {
+        filter.period = new RegExp(`^${String(year).trim()}-`);
+      }
+
+      const payslips = await Payslip.find(filter)
         .populate('employee', 'firstName lastName email department designation employeeId')
         .populate('hospital', 'hospitalName address logo')
         .sort({ period: -1 })
         .lean();
 
+      const sanitized = payslips.map((p) => ({
+        ...p,
+        bankDetails: maskBankAccount(p.bankDetails || p.bankAccount),
+      }));
+
       return ApiResponse.success(res, 'My payslips retrieved', {
-        payslips,
-        count: payslips.length,
+        payslips: sanitized,
+        count: sanitized.length,
       });
     } catch (err) {
       logger.error('HR getMyPayslips error:', err);
@@ -7668,12 +7903,14 @@ class HRController {
         throw new ApiError(404, 'Payslip not found.');
       }
 
-      // Access control: only authorized HR staff or the owner employee may view
+      // Access control: only authorized HR staff in same hospital or the owner employee may view
       const isOwner = req.user?._id && payslip.employee?._id && req.user._id.toString() === payslip.employee._id.toString();
-      if (!ctx.canAccessPayroll && !isOwner) {
+      const sameHospital = ctx.isSuperAdmin || !ctx.hospitalId || !payslip.hospital?._id || payslip.hospital._id.toString() === ctx.hospitalId.toString();
+      if (!isOwner && (!ctx.canAccessPayroll || !sameHospital)) {
         throw new ApiError(403, 'Unauthorized: You do not have permission to view another employee payslip.');
       }
 
+      payslip.bankDetails = maskBankAccount(payslip.bankDetails || payslip.bankAccount);
       return ApiResponse.success(res, 'Payslip details retrieved', payslip);
     } catch (err) {
       logger.error('HR getPayslipById error:', err);

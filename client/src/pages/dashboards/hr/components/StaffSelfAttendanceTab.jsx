@@ -19,11 +19,13 @@ import {
   AlertCircle,
   Edit3,
   CheckCircle2,
+  QrCode,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/useAuth';
 import { hrService } from '../../../../services/hr.service';
 import { unwrapData } from '../../../../utils/apiResponse';
 import AttendanceCorrectionModal from './AttendanceCorrectionModal';
+import AttendanceQrModal from './AttendanceQrModal';
 
 const STATUS_META = {
   present: { bg: '#dcfce7', text: '#15803d', label: 'Present' },
@@ -104,6 +106,8 @@ export default function StaffSelfAttendanceTab() {
 
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
+  const [isQrScanOpen, setIsQrScanOpen] = useState(false);
+  const [qrScanAction, setQrScanAction] = useState('check_in');
 
   const loadMyAttendance = useCallback(async () => {
     if (!userId || isPatient) {
@@ -231,7 +235,10 @@ export default function StaffSelfAttendanceTab() {
             <button
               type="button"
               disabled={!canCheckIn || actionLoading}
-              onClick={handleCheckIn}
+              onClick={() => {
+                setQrScanAction('check_in');
+                setIsQrScanOpen(true);
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -246,14 +253,17 @@ export default function StaffSelfAttendanceTab() {
                 cursor: canCheckIn && !actionLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              <LogIn size={15} />
-              <span>Check In</span>
+              <QrCode size={15} />
+              <span>Scan QR to Check In</span>
             </button>
 
             <button
               type="button"
               disabled={!isCheckedInNow || actionLoading}
-              onClick={handleCheckOut}
+              onClick={() => {
+                setQrScanAction('check_out');
+                setIsQrScanOpen(true);
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -268,9 +278,57 @@ export default function StaffSelfAttendanceTab() {
                 cursor: isCheckedInNow && !actionLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              <LogOut size={15} />
-              <span>Check Out</span>
+              <QrCode size={15} />
+              <span>Scan QR to Check Out</span>
             </button>
+
+            {roleName !== 'DOCTOR' && (
+              <>
+                <button
+                  type="button"
+                  disabled={!canCheckIn || actionLoading}
+                  onClick={handleCheckIn}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    background: '#ffffff',
+                    color: canCheckIn ? '#0f172a' : '#94a3b8',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '0.55rem 0.9rem',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: canCheckIn && !actionLoading ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  <LogIn size={15} />
+                  <span>Check In</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!isCheckedInNow || actionLoading}
+                  onClick={handleCheckOut}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    background: '#ffffff',
+                    color: isCheckedInNow ? '#0f172a' : '#94a3b8',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '0.55rem 0.9rem',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: isCheckedInNow && !actionLoading ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  <LogOut size={15} />
+                  <span>Check Out</span>
+                </button>
+              </>
+            )}
 
             {isCheckedInNow && (
               <button
@@ -339,6 +397,12 @@ export default function StaffSelfAttendanceTab() {
             <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>WORKING HOURS</div>
             <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0891b2', marginTop: '0.25rem' }}>
               {todayRecord?.workingHours ? `${todayRecord.workingHours}h` : '0h'}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>BREAK DURATION</div>
+            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a', marginTop: '0.25rem' }}>
+              {todayRecord?.totalBreakMinutes ? `${todayRecord.totalBreakMinutes} mins` : '0 mins'}
             </div>
           </div>
           <div>
@@ -537,6 +601,17 @@ export default function StaffSelfAttendanceTab() {
         mode="request"
         currentUser={user}
         onSuccess={loadMyAttendance}
+      />
+
+      <AttendanceQrModal
+        isOpen={isQrScanOpen}
+        onClose={() => setIsQrScanOpen(false)}
+        mode="scan"
+        initialAction={qrScanAction}
+        onSuccess={async (_, act) => {
+          setSuccessMsg(act === 'check_out' ? 'QR Check-Out verified and recorded.' : 'QR Check-In verified and recorded.');
+          await loadMyAttendance();
+        }}
       />
     </div>
   );

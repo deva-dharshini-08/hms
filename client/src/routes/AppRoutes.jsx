@@ -4,37 +4,38 @@
  * Central routing definitions with authentication and role-based guards.
  */
 
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 // Layouts & lightweight redirector
 import DashboardLayout from '../layouts/DashboardLayout';
 import DashboardRedirect from '../pages/dashboards/DashboardRedirect';
 
 // Public Pages (lazy-loaded)
-const LandingPage = lazy(() => import('../pages/Landing/LandingPage'));
-const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
-const ForceChangePasswordPage = lazy(() => import('../pages/auth/ForceChangePasswordPage'));
-const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
-const UnauthorizedPage = lazy(() => import('../pages/UnauthorizedPage'));
+const LandingPage = lazyWithRetry(() => import('../pages/Landing/LandingPage'));
+const LoginPage = lazyWithRetry(() => import('../pages/auth/LoginPage'));
+const ForceChangePasswordPage = lazyWithRetry(() => import('../pages/auth/ForceChangePasswordPage'));
+const NotFoundPage = lazyWithRetry(() => import('../pages/NotFoundPage'));
+const UnauthorizedPage = lazyWithRetry(() => import('../pages/UnauthorizedPage'));
 
 // Role Dashboards (lazy-loaded per portal so each role downloads only its own code)
-const PatientDashboard = lazy(() => import('../pages/dashboards/PatientDashboard'));
-const DoctorDashboard = lazy(() => import('../pages/dashboards/DoctorDashboard'));
-const NurseDashboard = lazy(() => import('../pages/dashboards/NurseDashboard'));
-const ReceptionistDashboard = lazy(() => import('../pages/dashboards/ReceptionistDashboard'));
-const HospitalAdminDashboard = lazy(() => import('../pages/dashboards/HospitalAdminDashboard'));
-const SuperAdminDashboard = lazy(() => import('../pages/dashboards/SuperAdminDashboard'));
-const StaffDashboard = lazy(() => import('../pages/dashboards/StaffDashboard'));
-const PharmacyDashboard = lazy(() => import('../pages/dashboards/PharmacyDashboard'));
-const LabTechnicianDashboard = lazy(() => import('../pages/dashboards/LabTechnicianDashboard'));
-const RadiologyDashboard = lazy(() => import('../pages/dashboards/RadiologyDashboard'));
-const BillingDashboard = lazy(() => import('../pages/dashboards/BillingDashboard'));
-const HRDashboard = lazy(() => import('../pages/dashboards/HRDashboard'));
-const OperationTheatreDashboard = lazy(() => import('../pages/dashboards/OperationTheatreDashboard'));
-const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
+const PatientDashboard = lazyWithRetry(() => import('../pages/dashboards/PatientDashboard'));
+const DoctorDashboard = lazyWithRetry(() => import('../pages/dashboards/DoctorDashboard'));
+const NurseDashboard = lazyWithRetry(() => import('../pages/dashboards/NurseDashboard'));
+const ReceptionistDashboard = lazyWithRetry(() => import('../pages/dashboards/ReceptionistDashboard'));
+const HospitalAdminDashboard = lazyWithRetry(() => import('../pages/dashboards/HospitalAdminDashboard'));
+const SuperAdminDashboard = lazyWithRetry(() => import('../pages/dashboards/SuperAdminDashboard'));
+const StaffDashboard = lazyWithRetry(() => import('../pages/dashboards/StaffDashboard'));
+const PharmacyDashboard = lazyWithRetry(() => import('../pages/dashboards/PharmacyDashboard'));
+const LabTechnicianDashboard = lazyWithRetry(() => import('../pages/dashboards/LabTechnicianDashboard'));
+const RadiologyDashboard = lazyWithRetry(() => import('../pages/dashboards/RadiologyDashboard'));
+const BillingDashboard = lazyWithRetry(() => import('../pages/dashboards/BillingDashboard'));
+const HRDashboard = lazyWithRetry(() => import('../pages/dashboards/HRDashboard'));
+const OperationTheatreDashboard = lazyWithRetry(() => import('../pages/dashboards/OperationTheatreDashboard'));
+const SettingsPage = lazyWithRetry(() => import('../pages/settings/SettingsPage'));
 
 const RouteFallback = (
   <div className="route-loading">

@@ -23,6 +23,7 @@ import {
   CalendarCheck,
   Download,
   BarChart3,
+  QrCode,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
 import { triggerBlobDownload, unwrapData } from '../../../utils/apiResponse';
@@ -31,6 +32,7 @@ import AttendanceCorrectionModal from './components/AttendanceCorrectionModal';
 import AttendanceCheckInOutModal from './components/AttendanceCheckInOutModal';
 import AttendanceHistoryModal from './components/AttendanceHistoryModal';
 import MarkAttendanceModal from './components/MarkAttendanceModal';
+import AttendanceQrModal from './components/AttendanceQrModal';
 
 export default function HRAttendanceTab({ user }) {
   // Filters & State
@@ -68,6 +70,7 @@ export default function HRAttendanceTab({ user }) {
   const [isMarkOpen, setIsMarkOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [selectedEmployeeForHistory, setSelectedEmployeeForHistory] = useState(null);
+  const [isQrGeneratorOpen, setIsQrGeneratorOpen] = useState(false);
 
   const isHR =
     user?.roleName === 'HR_STAFF' ||
@@ -292,6 +295,29 @@ export default function HRAttendanceTab({ user }) {
                 <span>Monthly Summary</span>
               </button>
             </div>
+
+            {isHR && (
+              <button
+                type="button"
+                onClick={() => setIsQrGeneratorOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  background: '#ecfeff',
+                  color: '#0e7490',
+                  border: '1px solid #a5f3fc',
+                  borderRadius: '8px',
+                  padding: '0.55rem 0.95rem',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <QrCode size={15} />
+                <span>Attendance QR</span>
+              </button>
+            )}
 
             {isHR && (
               <button
@@ -1091,6 +1117,13 @@ export default function HRAttendanceTab({ user }) {
           if (viewMode === 'daily') fetchAttendance();
           else fetchMonthlySummary();
         }}
+      />
+
+      {/* 6. Dynamic Hospital Attendance QR Generator Modal */}
+      <AttendanceQrModal
+        isOpen={isQrGeneratorOpen}
+        onClose={() => setIsQrGeneratorOpen(false)}
+        mode="generate"
       />
     </div>
   );

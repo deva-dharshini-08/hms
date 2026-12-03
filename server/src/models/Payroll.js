@@ -54,7 +54,7 @@ const payrollSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'processing', 'pending_approval', 'approved', 'finalized', 'processed', 'partially_paid', 'paid', 'cancelled'],
+      enum: ['draft', 'processing', 'pending_approval', 'approved', 'finalized', 'processed', 'partially_paid', 'paid', 'rejected', 'cancelled'],
       default: 'draft',
       index: true,
     },
@@ -149,6 +149,16 @@ const payrollSchema = new mongoose.Schema(
         actionBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
         actionAt: { type: Date, default: Date.now },
         remarks: { type: String, default: '' },
+      },
+    ],
+    correctionHistory: [
+      {
+        reason: { type: String, required: true },
+        adjustmentAmount: { type: Number, default: 0 },
+        previousTotalNet: { type: Number, default: 0 },
+        newTotalNet: { type: Number, default: 0 },
+        correctedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        correctedAt: { type: Date, default: Date.now },
       },
     ],
     notes: {

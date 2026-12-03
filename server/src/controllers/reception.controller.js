@@ -35,6 +35,7 @@ const ReceptionSetting = require('../models/ReceptionSetting');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
+const { toAvatarDataUri } = require('../utils/imageUploadHelper');
 
 // Baseline physical bed inventory (Infrastructure defaults - all available upon clean start)
 const DEFAULT_BEDS = [
@@ -7606,7 +7607,7 @@ class ReceptionController {
         return next(new ApiError(400, 'No image file uploaded or invalid format. Please upload JPG, PNG, or WebP.'));
       }
 
-      const fileUrl = `/api/v1/auth/documents/${req.file.filename}`;
+      const fileUrl = await toAvatarDataUri(req.file);
       const user = await User.findByIdAndUpdate(
         userId,
         { profileImage: fileUrl },

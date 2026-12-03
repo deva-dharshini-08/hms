@@ -95,8 +95,9 @@ export default function PatientSearchTab({
     const fetchDepartments = async () => {
       try {
         const res = await receptionService.getDepartments();
-        if (mounted && res?.data?.data) {
-          const list = Array.isArray(res.data.data) ? res.data.data : res.data.data.departments || [];
+        const deptPayload = res?.data?.data || res?.data;
+        if (mounted && deptPayload) {
+          const list = Array.isArray(deptPayload) ? deptPayload : deptPayload.departments || [];
           setDepartments(list);
         }
       } catch (err) {

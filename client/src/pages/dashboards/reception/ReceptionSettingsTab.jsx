@@ -117,8 +117,9 @@ export default function ReceptionSettingsTab({ user, onNavigateTab: _onNavigateT
     if (!isSilent) setLoading(true);
     try {
       const res = await receptionService.getSettings();
-      if (res.data?.success && res.data?.data) {
-        const { categories, metadata: meta } = res.data.data;
+      const sPayload = res?.data?.data || res?.data || null;
+      if ((res?.success || res?.data?.success) && sPayload?.categories) {
+        const { categories, metadata: meta } = sPayload;
         const mapped = {
           general: categories.general?.fields || {},
           hospitalBranch: categories.hospitalBranch?.fields || {},
@@ -204,8 +205,9 @@ export default function ReceptionSettingsTab({ user, onNavigateTab: _onNavigateT
       }
 
       const res = await receptionService.updateSettings(payload);
-      if (res.data?.success) {
-        const { categories, metadata: meta } = res.data.data;
+      const uPayload = res?.data?.data || res?.data || null;
+      if ((res?.success || res?.data?.success) && uPayload?.categories) {
+        const { categories, metadata: meta } = uPayload;
         const mapped = {
           general: categories.general?.fields || {},
           hospitalBranch: categories.hospitalBranch?.fields || {},
@@ -247,8 +249,9 @@ export default function ReceptionSettingsTab({ user, onNavigateTab: _onNavigateT
     setResetting(true);
     try {
       const res = await receptionService.resetSettings();
-      if (res.data?.success) {
-        const { categories, metadata: meta } = res.data.data;
+      const rPayload = res?.data?.data || res?.data || null;
+      if ((res?.success || res?.data?.success) && rPayload?.categories) {
+        const { categories, metadata: meta } = rPayload;
         const mapped = {
           general: categories.general?.fields || {},
           hospitalBranch: categories.hospitalBranch?.fields || {},

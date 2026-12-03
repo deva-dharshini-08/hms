@@ -203,7 +203,7 @@ const attendanceSchema = new mongoose.Schema(
   }
 );
 
-attendanceSchema.index({ employee: 1, dateStr: 1 }, { unique: true });
+attendanceSchema.index({ employee: 1, dateStr: 1, shift: 1 }, { unique: true });
 attendanceSchema.index({ hospital: 1, dateStr: 1, status: 1 });
 attendanceSchema.index({ hospital: 1, department: 1, dateStr: 1 });
 

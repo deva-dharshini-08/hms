@@ -40,8 +40,9 @@ export default function SalaryRevisionsModal({
       setErrorMsg('');
       try {
         const res = await hrService.getSalaryStructureRevisions(structureId);
-        setRevisions(res?.data?.data?.revisions || []);
-        setCurrent(res?.data?.data?.currentStructure || null);
+        const payload = res?.data?.data || res?.data || {};
+        setRevisions(payload?.revisions || []);
+        setCurrent(payload?.currentStructure || null);
       } catch (err) {
         console.error('Failed to load salary revisions:', err);
         setErrorMsg('Failed to load salary revisions history.');

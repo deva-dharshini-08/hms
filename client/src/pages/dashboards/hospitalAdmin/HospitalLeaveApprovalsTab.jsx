@@ -75,7 +75,7 @@ export default function HospitalLeaveApprovalsTab() {
         status: statusFilter,
         search: searchQuery,
       });
-      const data = res.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setLeaves(data.leaves || []);
       setTotalCount(data.pagination?.total || 0);
     } catch (err) {

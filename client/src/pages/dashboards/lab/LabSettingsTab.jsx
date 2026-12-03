@@ -93,8 +93,8 @@ export default function LabSettingsTab({ user: _user }) {
     if (isRefresh) setRefreshing(true);
     try {
       const res = await labService.getSettings();
-      if (res.data?.success && res.data.data) {
-        const payload = res.data.data;
+      const payload = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && payload) {
         setSettings(payload.settings || {});
         setOriginalSettings(JSON.parse(JSON.stringify(payload.settings || {})));
         setHospitalContext(payload.hospital || null);
@@ -119,8 +119,9 @@ export default function LabSettingsTab({ user: _user }) {
     setHistoryLoading(true);
     try {
       const res = await labService.getSettingsHistory();
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setHistoryLogs(res.data.data);
+      const histData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && Array.isArray(histData)) {
+        setHistoryLogs(histData);
       }
     } catch (err) {
       console.warn('Could not retrieve settings audit logs:', err.message);
@@ -160,9 +161,10 @@ export default function LabSettingsTab({ user: _user }) {
     setFeedback(null);
     try {
       const res = await labService.updateSettings(settings);
-      if (res.data?.success && res.data.data) {
-        setSettings(res.data.data);
-        setOriginalSettings(JSON.parse(JSON.stringify(res.data.data)));
+      const updatedSettings = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && updatedSettings) {
+        setSettings(updatedSettings);
+        setOriginalSettings(JSON.parse(JSON.stringify(updatedSettings)));
         setFeedback({
           type: 'success',
           message: 'Laboratory application settings updated and applied across clinical workflows.',
@@ -197,8 +199,8 @@ export default function LabSettingsTab({ user: _user }) {
     setShowResetModal(false);
     try {
       const res = await labService.resetSettings();
-      if (res.data?.success && res.data.data) {
-        const payload = res.data.data;
+      const payload = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && payload) {
         setSettings(payload.settings || {});
         setOriginalSettings(JSON.parse(JSON.stringify(payload.settings || {})));
         setFeedback({
@@ -223,11 +225,12 @@ export default function LabSettingsTab({ user: _user }) {
     setProbing(true);
     try {
       const res = await labService.testConnection();
-      if (res.data?.success && res.data.data) {
-        setProbeResults(res.data.data);
+      const probeData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && probeData) {
+        setProbeResults(probeData);
         setFeedback({
           type: 'success',
-          message: `Subsystem probes completed in ${res.data.data.totalLatencyMs}ms. All tested interfaces operational.`,
+          message: `Subsystem probes completed in ${probeData.totalLatencyMs}ms. All tested interfaces operational.`,
         });
       }
     } catch (err) {

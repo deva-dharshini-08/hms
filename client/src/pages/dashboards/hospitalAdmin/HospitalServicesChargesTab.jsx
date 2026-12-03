@@ -74,8 +74,9 @@ export default function HospitalServicesChargesTab({
     hospitalAdminService
       .getHospitalSettings()
       .then((res) => {
-        if (isMounted && res.data?.data?.currencySymbol) {
-          setActiveCurrencySymbol(res.data.data.currencySymbol);
+        const sData = res?.data?.data || res?.data;
+        if (isMounted && sData?.currencySymbol) {
+          setActiveCurrencySymbol(sData.currencySymbol);
         }
       })
       .catch(() => {});

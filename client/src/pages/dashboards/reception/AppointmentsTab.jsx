@@ -335,7 +335,7 @@ export default function AppointmentsTab({ _onOpenBookAppointment, onSelectPatien
     setLoadingSlots(true);
     try {
       const res = await receptionService.getDoctorAvailabilitySlots({ doctorId, date });
-      setAvailableSlotsData(res?.data?.data || null);
+      setAvailableSlotsData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.warn('Could not load doctor slots:', err);
       setAvailableSlotsData(null);

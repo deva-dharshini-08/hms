@@ -15,7 +15,7 @@
  * 8. HR Activity & Audit Reports (Audit Trail with Sensitive Data Masking)
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Users,
   CheckCircle2,
@@ -26,7 +26,6 @@ import {
   CreditCard,
   Building,
   RefreshCw,
-  Download,
   Printer,
   Filter,
   Search,
@@ -38,12 +37,11 @@ import {
   Lock,
   Layers,
   Sliders,
-  Check,
   X,
-  Eye,
   FileSpreadsheet,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { triggerBlobDownload } from '../../../utils/apiResponse';
 
 const CATEGORIES = [
   { id: 'workforce', name: 'Workforce', icon: Users, subReports: [
@@ -96,7 +94,7 @@ const CATEGORIES = [
   ]},
 ];
 
-export default function HRReportsTab({ user, onNavigateTab }) {
+export default function HRReportsTab({ user, onNavigateTab: _onNavigateTab }) {
   // Navigation & Active Report state
   const [activeCategory, setActiveCategory] = useState('workforce');
   const [activeReport, setActiveReport] = useState('workforce_strength');
@@ -114,7 +112,7 @@ export default function HRReportsTab({ user, onNavigateTab }) {
   const [reportData, setReportData] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [_exporting, setExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
 
   // Custom Report Builder Modal
@@ -202,7 +200,7 @@ export default function HRReportsTab({ user, onNavigateTab }) {
   }, [fetchReport]);
 
   // Handle Export CSV
-  const handleExportCSV = async () => {
+  const _handleExportCSV = async () => {
     setExporting(true);
     try {
       const params = {
@@ -218,15 +216,11 @@ export default function HRReportsTab({ user, onNavigateTab }) {
       }
 
       const res = await hrService.exportHRReport(params);
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `HR_Report_${activeReport}_${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      triggerBlobDownload(
+        res,
+        `HR_Report_${activeReport}_${new Date().toISOString().split('T')[0]}.csv`,
+        'text/csv;charset=utf-8;'
+      );
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to export report CSV.');
     } finally {

@@ -50,7 +50,7 @@ export default function PayrollDetailsModal({
     setErrorMsg('');
     try {
       const res = await hrService.getPayrollRunById(payrollId);
-      setPayroll(res?.data?.data || null);
+      setPayroll(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Failed to load payroll run:', err);
       setErrorMsg('Failed to load payroll run details.');

@@ -23,6 +23,7 @@ import { useAuth } from '../../context/useAuth';
 
 // Laboratory Sub-Module Tabs
 import LabOverviewTab from './lab/LabOverviewTab';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import LabRequestsTab from './lab/LabRequestsTab';
 import SampleCollectionTab from './lab/SampleCollectionTab';
 import SampleTrackingTab from './lab/SampleTrackingTab';
@@ -153,6 +154,8 @@ export default function LabTechnicianDashboard() {
                 user={user}
               />
             );
+          case 'my-attendance':
+            return <StaffSelfAttendanceTab />;
           case 'settings':
             return (
               <LabSettingsTab

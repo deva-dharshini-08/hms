@@ -90,7 +90,7 @@ export default function RecurringScheduleModal({
         forceOverride,
       });
 
-      const data = res?.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setResultMsg({
         createdCount: data.createdCount || 0,
         skippedCount: data.skippedCount || 0,

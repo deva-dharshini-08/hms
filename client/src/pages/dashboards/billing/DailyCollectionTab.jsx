@@ -42,6 +42,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import billingService from '../../../services/billing.service';
+import { unwrapData, isApiSuccess } from '../../../utils/apiResponse';
 import './DailyCollectionTab.css';
 
 export default function DailyCollectionTab({ user, onNavigateTab }) {
@@ -89,8 +90,9 @@ export default function DailyCollectionTab({ user, onNavigateTab }) {
     let isMounted = true;
     billingService.getDailyCollectionCashiers()
       .then((res) => {
-        if (isMounted && res.data?.data) {
-          setCashiersList(res.data.data);
+        const cData = unwrapData(res, null);
+        if (isMounted && cData) {
+          setCashiersList(cData);
         }
       })
       .catch(() => {
@@ -111,10 +113,10 @@ export default function DailyCollectionTab({ user, onNavigateTab }) {
         branch: selectedBranch,
         cashier: selectedCashier,
       });
-      if (res.data?.success) {
-        setSummaryData(res.data.data);
+      if (isApiSuccess(res)) {
+        setSummaryData(unwrapData(res, null));
       } else {
-        setSummaryError(res.data?.message || 'Failed to retrieve daily collection summary.');
+        setSummaryError(res?.message || res?.data?.message || 'Failed to retrieve daily collection summary.');
       }
     } catch (err) {
       setSummaryError(err.response?.data?.message || 'Network error fetching daily collection.');
@@ -142,11 +144,12 @@ export default function DailyCollectionTab({ user, onNavigateTab }) {
         page,
         limit,
       });
-      if (res.data?.success) {
-        setTransactions(res.data.data.transactions || []);
-        setPagination(res.data.data.pagination || { total: 0, pages: 1 });
+      if (isApiSuccess(res)) {
+        const txnData = unwrapData(res, {});
+        setTransactions(txnData.transactions || []);
+        setPagination(txnData.pagination || { total: 0, pages: 1 });
       } else {
-        setTxnsError(res.data?.message || 'Failed to retrieve transactions.');
+        setTxnsError(res?.message || res?.data?.message || 'Failed to retrieve transactions.');
       }
     } catch (err) {
       setTxnsError(err.response?.data?.message || 'Network error fetching transactions.');
@@ -200,7 +203,8 @@ export default function DailyCollectionTab({ user, onNavigateTab }) {
         branch: selectedBranch,
         cashier: selectedCashier,
       });
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobPayload = res instanceof Blob ? res : (res?.data instanceof Blob ? res.data : res?.data || res);
+      const blob = new Blob([blobPayload], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -220,7 +224,8 @@ export default function DailyCollectionTab({ user, onNavigateTab }) {
     setIsDownloadingReceipt(true);
     try {
       const res = await billingService.downloadReceiptPdf(invoiceId, receiptId);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobPayload = res instanceof Blob ? res : (res?.data instanceof Blob ? res.data : res?.data || res);
+      const blob = new Blob([blobPayload], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

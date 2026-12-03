@@ -44,6 +44,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { billingService } from '../../../services/billing.service';
+import { unwrapData, isApiSuccess } from '../../../utils/apiResponse';
 import './RefundsTab.css';
 
 export default function RefundsTab({ user, onNavigateTab }) {
@@ -150,8 +151,9 @@ export default function RefundsTab({ user, onNavigateTab }) {
         endDate: dateRange === 'custom' ? endDate : undefined,
       };
       const res = await billingService.getRefundsSummary(params);
-      if (res.data?.success && res.data?.data) {
-        setSummary(res.data.data.summary || res.data.data);
+      const sumData = unwrapData(res, null);
+      if (isApiSuccess(res) && sumData) {
+        setSummary(sumData.summary || sumData);
       }
     } catch (err) {
       console.error('Failed to fetch refunds summary metrics:', err);
@@ -176,8 +178,9 @@ export default function RefundsTab({ user, onNavigateTab }) {
         limit: 10,
       };
       const res = await billingService.getRefunds(params);
-      if (res.data?.success && res.data?.data) {
-        setRefundsData(res.data.data);
+      const rData = unwrapData(res, null);
+      if (isApiSuccess(res) && rData) {
+        setRefundsData(rData);
       }
     } catch (err) {
       console.error('Failed to fetch refunds:', err);
@@ -201,8 +204,9 @@ export default function RefundsTab({ user, onNavigateTab }) {
       (async () => {
         try {
           const res = await billingService.getRefundById(preselectedRefundId);
-          if (res.data?.success && res.data?.data) {
-            setDetailsModal({ open: true, loading: false, data: res.data.data });
+          const detData = unwrapData(res, null);
+          if (isApiSuccess(res) && detData) {
+            setDetailsModal({ open: true, loading: false, data: detData });
           }
         } catch (err) {
           console.error('Failed to load preselected refund:', err);
@@ -227,10 +231,11 @@ export default function RefundsTab({ user, onNavigateTab }) {
         limit: 15,
       };
       const res = await billingService.getEligiblePaymentsForRefund(params);
+      const eligData = unwrapData(res, {});
       setRequestModal((prev) => ({
         ...prev,
         searchingPayments: false,
-        eligiblePayments: res.data?.data?.eligiblePayments || [],
+        eligiblePayments: eligData?.eligiblePayments || (Array.isArray(eligData) ? eligData : []),
       }));
     } catch (err) {
       console.error('Error searching eligible payments:', err);
@@ -293,7 +298,7 @@ export default function RefundsTab({ user, onNavigateTab }) {
       };
 
       const res = await billingService.requestRefund(payload);
-      const resData = res.data?.data || {};
+      const resData = unwrapData(res, {});
 
       setFeedback({
         type: 'success',
@@ -332,7 +337,7 @@ export default function RefundsTab({ user, onNavigateTab }) {
     setDetailsModal({ open: true, loading: true, data: null });
     try {
       const res = await billingService.getRefundById(refundId);
-      setDetailsModal({ open: true, loading: false, data: res.data?.data });
+      setDetailsModal({ open: true, loading: false, data: unwrapData(res, null) });
     } catch (err) {
       console.error('Failed to load refund details:', err);
       setDetailsModal({ open: false, loading: false, data: null });
@@ -467,7 +472,7 @@ export default function RefundsTab({ user, onNavigateTab }) {
       };
 
       const res = await billingService.processRefundAction(refund.refundId || refund.id, payload);
-      const resData = res.data?.data || {};
+      const resData = unwrapData(res, {});
 
       if (confirmCompletion) {
         setFeedback({
@@ -536,7 +541,8 @@ export default function RefundsTab({ user, onNavigateTab }) {
   const handleDownloadPdf = async (refundId) => {
     try {
       const res = await billingService.downloadRefundPdf(refundId);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobPayload = res instanceof Blob ? res : (res?.data instanceof Blob ? res.data : res?.data || res);
+      const blob = new Blob([blobPayload], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

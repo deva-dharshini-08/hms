@@ -77,7 +77,7 @@ export default function EmployeeBulkModal({
         payload,
       });
 
-      const data = res?.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setResult(data);
       if (data.successfulCount > 0) {
         onSuccess();

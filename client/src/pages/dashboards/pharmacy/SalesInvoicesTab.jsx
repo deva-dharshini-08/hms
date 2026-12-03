@@ -183,7 +183,8 @@ export default function SalesInvoicesTab({ initialSearch = '', initialStatus = '
       notes: payNotes,
     })
       .then((res) => {
-        const rcpt = res.data?.data?.receiptNumber || 'RCPT-PHARM-CONFIRMED';
+        const payData = res?.data?.data || res?.data || {};
+        const rcpt = payData?.receiptNumber || 'RCPT-PHARM-CONFIRMED';
         setSuccessMsg(`Payment of $${amt.toFixed(2)} collected successfully (Receipt #${rcpt}).`);
         setPayModalBill(null);
         fetchBills();
@@ -235,7 +236,8 @@ export default function SalesInvoicesTab({ initialSearch = '', initialStatus = '
       notes: refundNotes,
     })
       .then((res) => {
-        const refId = res.data?.data?.refundId || 'REF-CONFIRMED';
+        const refData = res?.data?.data || res?.data || {};
+        const refId = refData?.refundId || 'REF-CONFIRMED';
         setSuccessMsg(`Refund of $${amt.toFixed(2)} processed successfully (Voucher #${refId}).`);
         setRefundModalBill(null);
         fetchBills();

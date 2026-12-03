@@ -230,13 +230,15 @@ export default function StudyTrackingTab({ activeStudy, onNavigateTab }) {
           : (studiesRes.data?.data || studiesRes.data?.studies || []);
         setStudies(sList);
 
-        if (studiesRes.data?.summary) {
-          setSummary(studiesRes.data.summary);
+        const studySummary = studiesRes?.summary || studiesRes?.data?.summary;
+        if (studySummary) {
+          setSummary(studySummary);
         }
-        if (studiesRes.data?.pagination) {
+        const studyPagination = studiesRes?.pagination || studiesRes?.data?.pagination;
+        if (studyPagination) {
           setPagination({
-            total: studiesRes.data.pagination.total || sList.length,
-            pages: studiesRes.data.pagination.pages || 1,
+            total: studyPagination.total || sList.length,
+            pages: studyPagination.pages || 1,
           });
         }
 

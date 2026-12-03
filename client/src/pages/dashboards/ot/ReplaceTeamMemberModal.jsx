@@ -51,8 +51,9 @@ export default function ReplaceTeamMemberModal({ isOpen, onClose, onReplaced, su
     setLoadingStaff(true);
     try {
       const res = await otService.getSurgicalStaffDirectory({ limit: 100 });
-      if (res?.data?.success) {
-        const staffList = res.data.data || [];
+      const staffData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && staffData) {
+        const staffList = Array.isArray(staffData) ? staffData : (staffData?.staff || []);
         const currentAssignedId = surgery?.[targetRole]?._id || surgery?.[targetRole];
         // Exclude current member
         const candidates = staffList.filter((s) => String(s._id) !== String(currentAssignedId));
@@ -94,11 +95,11 @@ export default function ReplaceTeamMemberModal({ isOpen, onClose, onReplaced, su
       };
 
       const res = await otService.replaceTeamMember(payload);
-      if (res?.data?.success) {
-        if (onReplaced) onReplaced(res.data.data);
+      if (res?.success || res?.data?.success) {
+        if (onReplaced) onReplaced(res?.data?.data || res?.data);
         onClose();
       } else {
-        setError(res?.data?.message || 'Failed to replace team member');
+        setError(res?.message || res?.data?.message || 'Failed to replace team member');
       }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Error executing member replacement');

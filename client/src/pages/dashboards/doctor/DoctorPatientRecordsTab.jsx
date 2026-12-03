@@ -54,7 +54,8 @@ export default function DoctorPatientRecordsTab({ onNavigateTab: _onNavigateTab 
   const loadRecentPatients = useCallback(async () => {
     try {
       const res = await doctorService.getPatients({ limit: 6, sortBy: 'lastVisit', sortOrder: 'desc' });
-      setRecentPatients(res.data?.data?.patients || []);
+      const pData = res?.data?.data || res?.data || {};
+      setRecentPatients(pData?.patients || (Array.isArray(pData) ? pData : []));
     } catch (err) {
       console.error('Failed to load recent patients:', err);
     }
@@ -112,7 +113,8 @@ export default function DoctorPatientRecordsTab({ onNavigateTab: _onNavigateTab 
           search: patientSearchQuery.trim(),
           limit: 6,
         });
-        setPatientSearchResults(res.data?.data?.patients || []);
+        const sData = res?.data?.data || res?.data || {};
+        setPatientSearchResults(sData?.patients || (Array.isArray(sData) ? sData : []));
         setShowSearchDropdown(true);
       } catch (err) {
         console.error('Failed to search patients:', err);

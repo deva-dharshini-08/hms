@@ -54,8 +54,9 @@ export default function HRSettingsTab({ user }) {
     setLoading(true);
     try {
       const res = await hrService.getHRSettings();
-      if (res?.data?.data) {
-        setSettings((prev) => ({ ...prev, ...res.data.data }));
+      const sData = res?.data?.data || res?.data;
+      if (sData) {
+        setSettings((prev) => ({ ...prev, ...sData }));
       }
     } catch (err) {
       console.error('Failed to load HR settings:', err);

@@ -33,15 +33,24 @@ router.put('/employees/:id/documents/:docId/verify', hrAdmin, hrController.verif
 router.delete('/employees/:id/documents/:docId', hrAdmin, hrController.deleteEmployeeDocument.bind(hrController));
 
 // 3. Attendance Management
-// A. Self-service Attendance Actions (Any authenticated user for self; HR/Admin for anyone)
-router.post('/attendance/check-in', hrController.checkInAttendance.bind(hrController));
-router.post('/attendance/check-out', hrController.checkOutAttendance.bind(hrController));
-router.post('/attendance/break', hrController.recordAttendanceBreak.bind(hrController));
-router.post('/attendance/correction-request', hrController.requestAttendanceCorrection.bind(hrController));
-router.get('/attendance/employee/:id', hrController.getEmployeeAttendanceHistory.bind(hrController));
+const nonPatientStaff = (req, res, next) => {
+  const roleName = (req.user?.roleName || req.user?.role?.name || req.user?.role || '').toString().toUpperCase();
+  if (roleName === 'PATIENT') {
+    return res.status(403).json({ success: false, message: 'Access denied: Patient accounts cannot access staff attendance.' });
+  }
+  return next();
+};
+
+// A. Self-service Attendance Actions (Any eligible non-patient user for self; HR/Admin for anyone)
+router.post('/attendance/check-in', nonPatientStaff, hrController.checkInAttendance.bind(hrController));
+router.post('/attendance/check-out', nonPatientStaff, hrController.checkOutAttendance.bind(hrController));
+router.post('/attendance/break', nonPatientStaff, hrController.recordAttendanceBreak.bind(hrController));
+router.post('/attendance/correction-request', nonPatientStaff, hrController.requestAttendanceCorrection.bind(hrController));
+router.get('/attendance/employee/:id', nonPatientStaff, hrController.getEmployeeAttendanceHistory.bind(hrController));
 
 // B. Administrative Attendance Management (HR Admin)
 router.get('/attendance/summary', hrAdmin, hrController.getAttendanceSummary.bind(hrController));
+router.get('/attendance/monthly-summary', hrAdmin, hrController.getMonthlyAttendanceSummary.bind(hrController));
 router.get('/attendance/analytics', hrAdmin, hrController.getAttendanceAnalytics.bind(hrController));
 router.get('/attendance/export', hrAdmin, hrController.exportAttendance.bind(hrController));
 router.get('/attendance', hrAdmin, hrController.getAttendance.bind(hrController));

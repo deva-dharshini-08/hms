@@ -84,7 +84,7 @@ export default function EmployeeProfileModal({
     setError('');
     try {
       const res = await hrService.getEmployeeById(employeeId);
-      setProfileData(res?.data?.data || null);
+      setProfileData(res?.data?.data || res?.data || null);
     } catch (err) {
       console.error('Failed to load employee profile:', err);
       setError(err?.response?.data?.message || 'Failed to retrieve employee profile.');

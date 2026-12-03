@@ -25,6 +25,7 @@ import ScheduledSurgeriesTab from './ot/ScheduledSurgeriesTab';
 import OTRoomStatusTab from './ot/OTRoomStatusTab';
 import SurgicalTeamsTab from './ot/SurgicalTeamsTab';
 import PostOpRecoveryTab from './ot/PostOpRecoveryTab';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import otService from '../../services/ot.service';
 import './ot/OperationTheatreDashboard.css';
 import {
@@ -69,6 +70,7 @@ export default function OperationTheatreDashboard({ defaultTab = 'dashboard' }) 
       {activeTab === 'theatres' && <OTRoomStatusTab onNavigateTab={handleNavigateTab} />}
       {activeTab === 'teams' && <SurgicalTeamsTab onNavigateTab={handleNavigateTab} />}
       {activeTab === 'recovery' && <PostOpRecoveryTab onNavigateTab={handleNavigateTab} />}
+      {activeTab === 'my-attendance' && <StaffSelfAttendanceTab />}
       {activeTab === 'settings' && <OTSettingsView onNavigateTab={handleNavigateTab} />}
     </div>
   );

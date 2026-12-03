@@ -5,10 +5,10 @@
  * and clean "No data available yet" empty-states for future modules.
  */
 
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { ROLE_NAVIGATION, normalizeRoleKey } from './roleNavigation';
+import StaffSelfAttendanceTab from './hr/components/StaffSelfAttendanceTab';
 import {
   ShieldCheck,
   Key,
@@ -19,15 +19,12 @@ import {
 export default function BaseRoleDashboard({ roleKey, customCards = [], quickActions = [], customTabContent = {} }) {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTabFromUrl = searchParams.get('tab') || 'dashboard';
+  const activeTab = searchParams.get('tab') || 'dashboard';
 
   const normalizedKey = normalizeRoleKey(roleKey || user?.role);
   const roleConfig = ROLE_NAVIGATION[normalizedKey] || ROLE_NAVIGATION.patient;
 
-  const [activeTab, setActiveTabState] = useState(currentTabFromUrl);
-
   const setActiveTab = (tabId) => {
-    setActiveTabState(tabId);
     setSearchParams({ tab: tabId });
   };
 
@@ -212,6 +209,8 @@ export default function BaseRoleDashboard({ roleKey, customCards = [], quickActi
               </div>
             </div>
           </div>
+        ) : activeTab === 'my-attendance' && normalizedKey !== 'patient' ? (
+          <StaffSelfAttendanceTab />
         ) : customTabContent[activeTab] ? (
           customTabContent[activeTab]({ activeTab, setActiveTab })
         ) : (

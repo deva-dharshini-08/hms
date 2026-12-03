@@ -39,6 +39,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { billingService } from '../../../services/billing.service';
+import { unwrapData, isApiSuccess } from '../../../utils/apiResponse';
 import './InvoicesTab.css';
 
 export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab }) {
@@ -156,11 +157,12 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
         }
 
         const res = await billingService.getInvoices(params);
-        if (res.data?.success) {
+        if (isApiSuccess(res)) {
+          const invData = unwrapData(res, {});
           setInvoicesData({
-            invoices: res.data.data?.invoices || [],
-            summary: res.data.data?.summary || null,
-            pagination: res.data.data?.pagination || { total: 0, page: 1, limit: 15, pages: 1 },
+            invoices: invData?.invoices || [],
+            summary: invData?.summary || null,
+            pagination: invData?.pagination || { total: 0, page: 1, limit: 15, pages: 1 },
           });
         }
       } catch (err) {
@@ -196,8 +198,9 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     billingService
       .getServiceCatalog()
       .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.data)) {
-          setServiceCatalog(res.data.data);
+        const catData = unwrapData(res, []);
+        if (isApiSuccess(res) && Array.isArray(catData)) {
+          setServiceCatalog(catData);
         }
       })
       .catch((err) => console.warn('Could not load service catalog:', err.message));
@@ -246,8 +249,8 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     setDetailModal({ open: true, invoice: null, loading: true });
     try {
       const res = await billingService.getInvoiceById(invoiceId);
-      if (res.data?.success) {
-        setDetailModal({ open: true, invoice: res.data.data, loading: false });
+      if (isApiSuccess(res)) {
+        setDetailModal({ open: true, invoice: unwrapData(res, null), loading: false });
       }
     } catch (err) {
       console.error('Invoice details error:', err);
@@ -260,7 +263,8 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     try {
       setFeedback({ type: 'info', text: `Generating PDF for #${invoiceNumber}...` });
       const res = await billingService.downloadInvoicePdf(invoiceId);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobPayload = res instanceof Blob ? res : (res?.data instanceof Blob ? res.data : res?.data || res);
+      const blob = new Blob([blobPayload], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -302,11 +306,12 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
         notes: paymentModal.notes,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
+        const payData = unwrapData(res, {});
         setPaymentModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
-          text: `Payment of $${paymentModal.amount} recorded! Receipt: ${res.data.data?.receiptNumber || 'RCPT-CONFIRMED'}`,
+          text: `Payment of $${paymentModal.amount} recorded! Receipt: ${payData?.receiptNumber || 'RCPT-CONFIRMED'}`,
         });
         fetchInvoices(true);
       }
@@ -344,7 +349,7 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
         reason: discountModal.reason,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setDiscountModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
@@ -382,7 +387,7 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
         reason: cancelModal.reason,
       });
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setCancelModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
@@ -405,7 +410,7 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     try {
       setFeedback({ type: 'info', text: `Sending reminder to ${inv.patientName}...` });
       const res = await billingService.sendPaymentReminder(inv.id || inv._id, { channel: 'SMS' });
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
         setFeedback({
           type: 'success',
           text: `Payment reminder sent successfully to ${inv.patientName}!`,
@@ -422,10 +427,11 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     try {
       setFeedback({ type: 'info', text: `Finalizing draft #${inv.invoiceNumber}...` });
       const res = await billingService.finalizeInvoice(inv.id || inv._id);
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
+        const finData = unwrapData(res, {});
         setFeedback({
           type: 'success',
-          text: `Invoice issued successfully! Assigned Invoice Number: ${res.data.data?.invoice?.invoiceNumber}`,
+          text: `Invoice issued successfully! Assigned Invoice Number: ${finData?.invoice?.invoiceNumber}`,
         });
         fetchInvoices(true);
       }
@@ -488,8 +494,9 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
     }
     try {
       const res = await billingService.searchPatientForBilling({ query: q.trim() });
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setCreateModal((p) => ({ ...p, patientResults: res.data.data }));
+      const patList = unwrapData(res, []);
+      if (isApiSuccess(res) && Array.isArray(patList)) {
+        setCreateModal((p) => ({ ...p, patientResults: patList }));
       }
     } catch (err) {
       console.error('Patient search error:', err);
@@ -591,13 +598,14 @@ export default function InvoicesTab({ user: _user, onNavigateTab: _onNavigateTab
         res = await billingService.createInvoice(payload);
       }
 
-      if (res.data?.success) {
+      if (isApiSuccess(res)) {
+        const savedData = unwrapData(res, {});
         setCreateModal((p) => ({ ...p, open: false, loading: false }));
         setFeedback({
           type: 'success',
           text: asDraft
             ? 'Draft invoice saved successfully!'
-            : `Invoice #${res.data?.data?.invoice?.invoiceNumber} generated & issued successfully!`,
+            : `Invoice #${savedData?.invoice?.invoiceNumber} generated & issued successfully!`,
         });
         fetchInvoices(true);
       }

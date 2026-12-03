@@ -26,25 +26,19 @@ import {
   Filter,
   UserPlus,
   RefreshCw,
-  Download,
   Eye,
   Edit3,
   FileText,
-  CalendarDays,
-  CreditCard,
   ChevronLeft,
   ChevronRight,
-  MoreVertical,
-  CheckSquare,
-  Square,
   Layers,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
   X,
-  CheckCircle2,
 } from 'lucide-react';
 import { hrService } from '../../../services/hr.service';
+import { triggerBlobDownload } from '../../../utils/apiResponse';
 import EmployeeProfileModal from './components/EmployeeProfileModal';
 import EmployeeFormModal from './components/EmployeeFormModal';
 import EmployeeStatusModal from './components/EmployeeStatusModal';
@@ -82,7 +76,7 @@ const SYSTEM_ROLES = [
   { value: 'HOSPITAL_ADMIN', label: 'Hospital Admins (HOSPITAL_ADMIN)' },
 ];
 
-export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
+export default function HRStaffDirectoryTab({ user: _user, onNavigateTab: _onNavigateTab }) {
   // Summary Metrics State
   const [summary, setSummary] = useState({
     totalEmployees: 0,
@@ -126,7 +120,7 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
   const [formModalState, setFormModalState] = useState({ isOpen: false, mode: 'create', initialData: null });
   const [statusModalState, setStatusModalState] = useState({ isOpen: false, employee: null });
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
-  const [openDropdownId, setOpenDropdownId] = useState(null);
+  const [_openDropdownId, _setOpenDropdownId] = useState(null);
 
   // Fetch Summary Cards
   const fetchSummary = useCallback(async () => {
@@ -136,7 +130,8 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
         branch: branch !== 'all' ? branch : undefined,
         department: department !== 'all' ? department : undefined,
       });
-      setSummary(res?.data?.data || {});
+      const sData = res?.data?.data || res?.data || {};
+      setSummary(sData);
     } catch (err) {
       console.error('Failed to load employee summary:', err);
     } finally {
@@ -165,7 +160,7 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
         limit: pagination.limit,
       });
 
-      const data = res?.data?.data || {};
+      const data = res?.data?.data || res?.data || {};
       setEmployees(data.employees || []);
       setPagination((prev) => ({
         ...prev,
@@ -228,7 +223,7 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
   };
 
   // Export CSV
-  const handleExportCSV = async () => {
+  const _handleExportCSV = async () => {
     try {
       const res = await hrService.exportEmployees({
         search: search.trim() || undefined,
@@ -239,20 +234,14 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
         employmentType: employmentType !== 'all' ? employmentType : undefined,
       });
 
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `hms_staff_directory_${Date.now()}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      triggerBlobDownload(res, `hms_staff_directory_${Date.now()}.csv`, 'text/csv;charset=utf-8;');
     } catch (err) {
       alert('Failed to export employee records: ' + (err?.response?.data?.message || err.message));
     }
   };
 
   // Export Selected Only
-  const handleExportSelected = () => {
+  const _handleExportSelected = () => {
     if (selectedIds.length === 0) return;
     const selectedRecords = employees.filter((e) => selectedIds.includes(e.id));
     const escapeCSV = (val) => {
@@ -274,14 +263,7 @@ export default function HRStaffDirectoryTab({ user, onNavigateTab }) {
     ]);
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `selected_staff_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    triggerBlobDownload(csvContent, `selected_staff_${Date.now()}.csv`, 'text/csv;charset=utf-8;');
   };
 
   const getStatusBadge = (s) => {

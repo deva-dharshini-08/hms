@@ -79,7 +79,8 @@ export default function SalaryStructureModal({
       setLoadingEmployees(true);
       try {
         const res = await hrService.getEmployees({ limit: 100, status: 'Active' });
-        setEmployees(res?.data?.data?.employees || []);
+        const payload = res?.data?.data || res?.data || {};
+        setEmployees(Array.isArray(payload) ? payload : (payload?.employees || []));
       } catch (err) {
         console.error('Failed to load employees for salary structure:', err);
       } finally {

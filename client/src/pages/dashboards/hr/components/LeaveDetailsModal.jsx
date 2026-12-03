@@ -55,7 +55,7 @@ export default function LeaveDetailsModal({
       setErrorMsg('');
       try {
         const res = await hrService.getLeaveRequestById(leaveId);
-        setLeave(res?.data?.data || null);
+        setLeave(res?.data?.data || res?.data || null);
       } catch (err) {
         console.error('Failed to load leave details:', err);
         setErrorMsg('Failed to load leave request details.');

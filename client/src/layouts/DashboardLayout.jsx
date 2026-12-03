@@ -205,9 +205,10 @@ export default function DashboardLayout() {
     } else if (roleKey === 'hospital_admin') {
       hospitalAdminService.getNotifications()
         .then((res) => {
-          const list = Array.isArray(res.data?.data?.notifications)
-            ? res.data.data.notifications
-            : (Array.isArray(res.data) ? res.data : []);
+          const payload = res?.data?.data || res?.data || {};
+          const list = Array.isArray(payload?.notifications)
+            ? payload.notifications
+            : (Array.isArray(payload) ? payload : []);
           const normalized = list.map((n) => ({
             ...n,
             id: n.id || n._id,
@@ -215,7 +216,7 @@ export default function DashboardLayout() {
             isRead: n.isRead ?? n.read ?? false,
           }));
           setNotificationsList(normalized);
-          const count = res.data?.data?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
+          const count = payload?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
           setUnreadCount(count);
         })
         .catch(() => {})
@@ -223,9 +224,10 @@ export default function DashboardLayout() {
     } else if (roleKey === 'super_admin') {
       superadminService.getNotifications({ limit: 15 })
         .then((res) => {
-          const list = Array.isArray(res.data?.data?.notifications)
-            ? res.data.data.notifications
-            : (Array.isArray(res.data?.notifications) ? res.data.notifications : (Array.isArray(res.data) ? res.data : []));
+          const payload = res?.data?.data || res?.data || {};
+          const list = Array.isArray(payload?.notifications)
+            ? payload.notifications
+            : (Array.isArray(payload) ? payload : []);
           const normalized = list.map((n) => ({
             ...n,
             id: n.id || n._id,
@@ -233,7 +235,7 @@ export default function DashboardLayout() {
             isRead: n.isRead ?? n.read ?? false,
           }));
           setNotificationsList(normalized);
-          const count = res.data?.data?.unreadCount ?? res.data?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
+          const count = payload?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
           setUnreadCount(count);
         })
         .catch(() => {})
@@ -241,9 +243,10 @@ export default function DashboardLayout() {
     } else if (roleKey === 'doctor') {
       doctorService.getNotifications()
         .then((res) => {
-          const list = Array.isArray(res.data?.data?.notifications)
-            ? res.data.data.notifications
-            : (Array.isArray(res.data?.notifications) ? res.data.notifications : (Array.isArray(res.data) ? res.data : []));
+          const payload = res?.data?.data || res?.data || {};
+          const list = Array.isArray(payload?.notifications)
+            ? payload.notifications
+            : (Array.isArray(payload) ? payload : []);
           const normalized = list.map((n) => ({
             ...n,
             id: n.id || n._id,
@@ -251,7 +254,7 @@ export default function DashboardLayout() {
             isRead: n.isRead ?? n.read ?? false,
           }));
           setNotificationsList(normalized);
-          const count = res.data?.data?.unreadCount ?? res.data?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
+          const count = payload?.unreadCount ?? normalized.filter((n) => !n.read && !n.isRead).length;
           setUnreadCount(count);
         })
         .catch(() => {})
@@ -464,7 +467,8 @@ export default function DashboardLayout() {
       hospitalAdminService.getNotifications()
         .then((res) => {
           if (isMounted) {
-            const count = res.data?.data?.unreadCount ?? 0;
+            const payload = res?.data?.data || res?.data || {};
+            const count = payload?.unreadCount ?? 0;
             setUnreadCount(count);
           }
         })
@@ -481,7 +485,8 @@ export default function DashboardLayout() {
       } else if (roleKey === 'hospital_admin') {
         hospitalAdminService.getNotifications()
           .then((res) => {
-            const count = res.data?.data?.unreadCount ?? 0;
+            const payload = res?.data?.data || res?.data || {};
+            const count = payload?.unreadCount ?? 0;
             setUnreadCount(count);
           })
           .catch(() => {});

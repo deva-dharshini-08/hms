@@ -34,6 +34,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { labService } from '../../../services/lab.service';
+import { triggerBlobDownload } from '../../../utils/apiResponse';
 import './LabReportsTab.css';
 
 function getPatientAge(dob) {
@@ -291,15 +292,11 @@ export default function LabReportsTab({ activeReport }) {
   const handleDownloadPdf = async (report) => {
     try {
       const res = await labService.downloadReportPdf(report._id);
-      const blob = new Blob([res.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `LabReport-${report.requestId || report.reportNumber || 'Investigation'}-v${report.version || 1}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      triggerBlobDownload(
+        res,
+        `LabReport-${report.requestId || report.reportNumber || 'Investigation'}-v${report.version || 1}.pdf`,
+        'application/pdf'
+      );
       setFeedback({ type: 'success', message: 'Official diagnostic PDF downloaded.' });
     } catch (err) {
       setFeedback({

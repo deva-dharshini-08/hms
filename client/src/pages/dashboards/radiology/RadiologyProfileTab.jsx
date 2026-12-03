@@ -202,8 +202,8 @@ export default function RadiologyProfileTab({ user: propUser }) {
     if (isRefresh) setRefreshing(true);
     try {
       const res = await radiologyService.getProfile();
-      if (res.data?.success && res.data.data) {
-        const d = res.data.data;
+      const d = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && d) {
         setProfileData(d);
 
         // Populate Personal Fields
@@ -264,8 +264,9 @@ export default function RadiologyProfileTab({ user: propUser }) {
     setActivityLoading(true);
     try {
       const res = await radiologyService.getProfileActivity();
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setActivityLogs(res.data.data);
+      const actData = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && Array.isArray(actData)) {
+        setActivityLogs(actData);
       }
     } catch (err) {
       console.warn('Could not retrieve activity logs:', err.message);
@@ -477,8 +478,9 @@ export default function RadiologyProfileTab({ user: propUser }) {
       formData.append('photo', photoFile);
 
       const res = await radiologyService.uploadProfilePhoto(formData);
-      if (res.data?.success) {
-        const newImg = res.data.data?.profileImage;
+      if (res?.success || res?.data?.success) {
+        const photoData = res?.data?.data || res?.data || {};
+        const newImg = photoData?.profileImage;
         setProfileImage(newImg);
         if (updateUser) updateUser({ profileImage: newImg });
         setShowPhotoModal(false);

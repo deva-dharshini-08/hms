@@ -168,11 +168,11 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
       .catch((err) => console.warn('Could not load equipment lookup:', err.message));
 
     radiologyService.getStaff()
-      .then((res) => setStaffList(res.data?.data || []))
+      .then((res) => setStaffList(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load staff lookup:', err.message));
 
     radiologyService.getRequests({ status: 'Pending', limit: 50 })
-      .then((res) => setEligibleRequests(res.data?.data || []))
+      .then((res) => setEligibleRequests(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load eligible requests:', err.message));
   }, []);
 
@@ -216,20 +216,23 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
 
     radiologyService.getAppointments(params)
       .then((res) => {
-        if (res.data?.success) {
-          setAppointments(res.data.data || []);
-          if (res.data.summary) {
-            setSummary(res.data.summary);
+        if (res?.success || res?.data?.success) {
+          const apptData = res?.data?.data || res?.data;
+          setAppointments(Array.isArray(apptData) ? apptData : (apptData?.appointments || []));
+          const sum = res?.summary || res?.data?.summary;
+          if (sum) {
+            setSummary(sum);
           }
-          if (res.data.pagination) {
+          const pag = res?.pagination || res?.data?.pagination;
+          if (pag) {
             setPagination((p) => ({
               ...p,
-              total: res.data.pagination.total,
-              pages: res.data.pagination.pages,
+              total: pag.total,
+              pages: pag.pages,
             }));
           }
         } else {
-          setAppointments(Array.isArray(res.data) ? res.data : []);
+          setAppointments(Array.isArray(res?.data) ? res.data : []);
         }
       })
       .catch((err) => {
@@ -264,14 +267,14 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
   // Load waiting list entries
   const fetchWaitingList = useCallback(() => {
     radiologyService.getWaitingList()
-      .then((res) => setWaitingListEntries(res.data?.data || []))
+      .then((res) => setWaitingListEntries(res?.data?.data || res?.data || []))
       .catch((err) => console.warn('Could not load waiting list:', err.message));
   }, []);
 
   // Load analytics
   const fetchAnalytics = useCallback(() => {
     radiologyService.getSchedulingAnalytics()
-      .then((res) => setAnalyticsData(res.data?.data || null))
+      .then((res) => setAnalyticsData(res?.data?.data || res?.data || null))
       .catch((err) => console.warn('Could not load scheduling analytics:', err.message));
   }, []);
 
@@ -317,7 +320,7 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
       radiologistId: rad,
     })
       .then((res) => {
-        setAvailableSlotsData(res.data?.data || null);
+        setAvailableSlotsData(res?.data?.data || res?.data || null);
       })
       .catch((err) => {
         console.warn('Could not fetch available slots:', err.message);
@@ -361,7 +364,7 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
         technicianId: rescheduleForm.newTechnician,
         radiologistId: rescheduleForm.newRadiologist,
       })
-        .then((res) => setRescheduleSlotsData(res.data?.data || null))
+        .then((res) => setRescheduleSlotsData(res?.data?.data || res?.data || null))
         .catch((err) => console.warn('Could not fetch reschedule slots:', err.message))
         .finally(() => setLoadingRescheduleSlots(false));
     }
@@ -518,8 +521,9 @@ export default function SchedulingTab({ activeRequest, onNavigateTab: _onNavigat
     setInspectLoading(true);
     try {
       const res = await radiologyService.getAppointmentById(item._id);
-      if (res.data?.success && res.data?.data) {
-        setInspectAppointment(res.data.data);
+      const apptDetail = res?.data?.data || res?.data;
+      if ((res?.success || res?.data?.success) && apptDetail) {
+        setInspectAppointment(apptDetail);
       }
     } catch (err) {
       console.warn('Could not reload fresh appointment details:', err.message);
